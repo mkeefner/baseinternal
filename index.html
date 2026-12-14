@@ -1128,7 +1128,7 @@ select option:disabled {
           Florian Internal Standard Pricing Sheet
           <span style="font-size: 10.5px; font-weight: 800; letter-spacing: 0.05em; text-transform: uppercase; background: var(--accent); color: #ffffff; padding: 2px 8px; border-radius: 999px;">Internal Only • No Emails</span>
         </h1>
-        <p>Sierra &amp; Geneva Standard Models Quick Pricing — Live Totals, PDF &amp; Local History</p>
+        <p>Sierra &amp; Geneva Standard Models Quick Pricing — Live Totals, PDF &amp; Local History • <strong>All Amounts in USD</strong></p>
       </div>
     </div>
 
@@ -1454,11 +1454,11 @@ select option:disabled {
             <div class="card-body">
               <div class="form-grid">
                 <div class="form-group col-4">
-                  <label for="input-freight">Freight ($)</label>
+                  <label for="input-freight">Freight ($ USD)</label>
                   <input type="number" id="input-freight" class="form-control" min="0" step="1" placeholder="0" />
                 </div>
                 <div class="form-group col-4">
-                  <label for="input-esc">ESC ($)</label>
+                  <label for="input-esc">ESC ($ USD)</label>
                   <input type="number" id="input-esc" class="form-control" min="0" step="1" placeholder="0" />
                 </div>
                 <div class="form-group col-4">
@@ -1485,9 +1485,9 @@ select option:disabled {
                 <p id="summary-dims-subtitle">Projection: 5' - 7 3/4" × Length: 3 Bays (7' - 11 1/8")</p>
               </div>
               <div class="price-hero-right">
-                <div class="price-label">Live Total Quote</div>
-                <div class="price-value" id="summary-grand-total">$0</div>
-                <div id="summary-deposit-sub" style="font-size: 11px; color: #c9dbf2; margin-top: 2px;">35% Deposit: $0</div>
+                <div class="price-label">Live Total Quote (USD)</div>
+                <div class="price-value" id="summary-grand-total">$0 USD</div>
+                <div id="summary-deposit-sub" style="font-size: 11px; color: #c9dbf2; margin-top: 2px;">35% Deposit: $0 USD</div>
               </div>
             </div>
 
@@ -1568,9 +1568,9 @@ select option:disabled {
               <table class="breakdown-table">
                 <thead>
                   <tr>
-                    <th>Itemized Pricing Breakdown</th>
+                    <th>Itemized Pricing Breakdown (USD)</th>
                     <th>Qty / Rate</th>
-                    <th class="num">Price</th>
+                    <th class="num">Price (USD)</th>
                   </tr>
                 </thead>
                 <tbody id="summary-breakdown-tbody"></tbody>
@@ -9178,10 +9178,10 @@ window.PDFGenerator = (function () {
     // 4. ITEMIZED PRICING BREAKDOWN TABLE
     let curY = 312;
     fillRect(M, curY, contentW, 18, 19, 49, 92);
-    drawText("ITEMIZED PRICING BREAKDOWN", M + 10, curY + 12, 8.5, "F2", 255, 255, 255);
+    drawText("ITEMIZED PRICING BREAKDOWN (ALL AMOUNTS IN USD)", M + 10, curY + 12, 8.2, "F2", 255, 255, 255);
     drawText("QTY / FORMULA", M + 310, curY + 12, 7.5, "F2", 205, 222, 245);
     drawText("UNIT / RATE", M + 440, curY + 12, 7.5, "F2", 205, 222, 245, "right");
-    drawText("LINE TOTAL", W - M - 10, curY + 12, 7.5, "F2", 255, 255, 255, "right");
+    drawText("TOTAL (USD)", W - M - 10, curY + 12, 7.5, "F2", 255, 255, 255, "right");
     curY += 18;
 
     const lineItems = [];
@@ -9376,8 +9376,8 @@ window.PDFGenerator = (function () {
     }
 
     const defaultNotes = notes && notes.trim()
-      ? notes.trim()
-      : "DISCLAIMER: PRICE GIVEN EXCLUDES: INSTALLATION, FREIGHT, TAX, BOARDER BROKER, UNLOADING OF FREIGHT, PERMITS, BONDING, SITE PREPARATION, CAULK, ANCHORS, FLASHING, GUTTERS, DOWNSPOUTS, MASONRY, ARCHITECTURAL OR PE STAMPED DRAWINGS, ELECTRIC WIRING & HOOKUPS, PLUMBING & DUCTING, INTERIOR STAINING OR FINISHING OF WOOD BEAM/ TRIM, FINAL CLEANING/WASHING, AND ANY OTHER ACCESSORIES/SERVICES NOT SHOWN IN QUOTE. PRICES SUBJECT TO CHANGE WITHOUT NOTICE. CHECK LOCAL BUILDING CODES PRIOR TO ORDERING. QUOTE NOT TO BE COMBINED WITH ANY OTHER OFFERS. NOT RESPONSIBLE FOR TYPOGRAPHICAL MISTAKES OR ERRORS";
+      ? `ALL AMOUNTS ARE IN USD. ${notes.trim()}`
+      : "ALL AMOUNTS ARE IN USD. DISCLAIMER: PRICE GIVEN EXCLUDES: INSTALLATION, FREIGHT, TAX, BOARDER BROKER, UNLOADING OF FREIGHT, PERMITS, BONDING, SITE PREPARATION, CAULK, ANCHORS, FLASHING, GUTTERS, DOWNSPOUTS, MASONRY, ARCHITECTURAL OR PE STAMPED DRAWINGS, ELECTRIC WIRING & HOOKUPS, PLUMBING & DUCTING, INTERIOR STAINING OR FINISHING OF WOOD BEAM/ TRIM, FINAL CLEANING/WASHING, AND ANY OTHER ACCESSORIES/SERVICES NOT SHOWN IN QUOTE. PRICES SUBJECT TO CHANGE WITHOUT NOTICE. CHECK LOCAL BUILDING CODES PRIOR TO ORDERING. QUOTE NOT TO BE COMBINED WITH ANY OTHER OFFERS. NOT RESPONSIBLE FOR TYPOGRAPHICAL MISTAKES OR ERRORS";
 
     const noteFontSize = 6.0;
     const noteLineH = 7.8;
@@ -9406,8 +9406,8 @@ window.PDFGenerator = (function () {
 
     const grandY = curY + summaryRows.length * 16 + 4;
     fillRect(totalsX, grandY, totalsW, 28, 19, 49, 92);
-    drawText("TOTAL QUOTE PRICE", totalsX + 10, grandY + 18, 9, "F2", 251, 216, 168);
-    drawText(formatMoney(pricing.grandTotal), totalsX + totalsW - 10, grandY + 18.5, 12.5, "F2", 255, 255, 255, "right");
+    drawText("TOTAL QUOTE (USD)", totalsX + 10, grandY + 18, 8.8, "F2", 251, 216, 168);
+    drawText(`${formatMoney(pricing.grandTotal)} USD`, totalsX + totalsW - 10, grandY + 18.5, 11.5, "F2", 255, 255, 255, "right");
 
     // 6. FOOTER & SIGNATURE BLOCK
     const sigY = H - 38;
@@ -9418,7 +9418,7 @@ window.PDFGenerator = (function () {
     drawText("Date", M + 225, sigY + 11, 7.5, "F1", 100, 116, 139);
 
     drawText(
-      `${company.name || "Greenhouse & Sunroom Pricing"} • ${company.contact || "Official Room Specification & Quote"}`,
+      `All Amounts in USD • ${company.name || "Greenhouse & Sunroom Pricing"}`,
       W - M,
       sigY + 11,
       7.5,
@@ -11485,13 +11485,13 @@ window.PDFGenerator = (function () {
       </div>
 
       <div class="quote-box" style="margin-bottom: 20px;">
-        <div class="quote-box-title">Itemized Pricing Breakdown</div>
+        <div class="quote-box-title">Itemized Pricing Breakdown (All Amounts in USD)</div>
         <table class="breakdown-table">
           <thead>
             <tr>
               <th>Description &amp; Specification</th>
               <th>Quantity / Formula</th>
-              <th class="num">Amount</th>
+              <th class="num">Amount (USD)</th>
             </tr>
           </thead>
           <tbody>
@@ -11553,21 +11553,21 @@ window.PDFGenerator = (function () {
                 : ""
             }
             <tr class="total-row">
-              <td colspan="2">TOTAL QUOTE PRICE (${modelData.frameType} ${modelData.model} • ${bayLengthText})</td>
-              <td class="num" style="font-size: 18px;">${fmtMoney(pricing.grandTotal)}</td>
+              <td colspan="2">TOTAL QUOTE PRICE (USD — ${modelData.frameType} ${modelData.model} • ${bayLengthText})</td>
+              <td class="num" style="font-size: 18px;">${fmtMoney(pricing.grandTotal)} USD</td>
             </tr>
             <tr style="background: var(--accent-light);">
               <td colspan="2">
-                <div class="item-main" style="color: #8f4f10;">Materials Deposit (35% of Total)</div>
-                <div class="item-sub" style="color: #8f4f10;">Materials deposit is 35% of total, with remaining balance, shipping, and fees due prior to shipping.</div>
+                <div class="item-main" style="color: #8f4f10;">Materials Deposit (35% of Total — USD)</div>
+                <div class="item-sub" style="color: #8f4f10;">Materials deposit is 35% of total, with remaining balance, shipping, and fees due prior to shipping. All amounts are in USD.</div>
               </td>
-              <td class="num" style="font-size: 15px; color: #8f4f10;"><strong>${fmtMoney(Math.round(pricing.grandTotal * 0.35))}</strong></td>
+              <td class="num" style="font-size: 15px; color: #8f4f10;"><strong>${fmtMoney(Math.round(pricing.grandTotal * 0.35))} USD</strong></td>
             </tr>
             <tr style="background: #f8fafc;">
               <td colspan="2">
-                <div class="item-main">Remaining Balance (65% — Due Prior to Shipping, Plus Shipping &amp; Fees)</div>
+                <div class="item-main">Remaining Balance (65% — Due Prior to Shipping, Plus Shipping &amp; Fees — USD)</div>
               </td>
-              <td class="num" style="font-size: 14px;"><strong>${fmtMoney((pricing.grandTotal - Math.round(pricing.grandTotal * 0.35)))}</strong></td>
+              <td class="num" style="font-size: 14px;"><strong>${fmtMoney((pricing.grandTotal - Math.round(pricing.grandTotal * 0.35)))} USD</strong></td>
             </tr>
           </tbody>
         </table>
@@ -11578,14 +11578,14 @@ window.PDFGenerator = (function () {
           ? `
       <div class="quote-box" style="margin-bottom: 20px; border-color: #ecc98e;">
         <div class="quote-box-title" style="background: #fdf4e7; color: #8f4f10; border-bottom-color: #f0cfa4;">
-          Optional Accessories &amp; Add-Ons (Not Included in Total — Price If Added to Room)
+          Optional Accessories &amp; Add-Ons (Not Included in Total — Price in USD If Added to Room)
         </div>
         <table class="breakdown-table">
           <thead>
             <tr>
               <th>Optional Item</th>
-              <th>Quantity / Unit Price</th>
-              <th class="num">Price If Added</th>
+              <th>Quantity / Unit Price (USD)</th>
+              <th class="num">Price If Added (USD)</th>
             </tr>
           </thead>
           <tbody>
@@ -11625,9 +11625,9 @@ window.PDFGenerator = (function () {
       </div>
 
       <div class="quote-box" style="margin-bottom: 26px;">
-        <div class="quote-box-title">Project Notes &amp; Terms</div>
+        <div class="quote-box-title">Project Notes &amp; Terms (All Amounts in USD)</div>
         <div class="quote-box-content" style="font-size: 11.5px; color: var(--text-muted); line-height: 1.55;">
-          <p style="margin-bottom: 10px; font-weight: 600; color: var(--text-main);">PRICES DO NOT INCLUDE INSTALLATION, FREIGHT (unless included above), UNLOADING OF FREIGHT, TAXES (except SC sales tax when applicable), SHOP DRAWINGS (unless specifically included above), PERMITS, BONDING, SITE PREPARATION, FLASHINGS, CAULK, ANCHORS, MASONRY, ELECTRIC WIRING AND HOOKUPS, PLUMBING AND DUCTING, FINAL CLEANING/WASHING, AND ANY OTHER ACCESSORIES/SERVICES NOT SHOWN OR ITEMIZED ABOVE. PRICES ARE SUBJECT TO CHANGE WITHOUT NOTICE PRIOR TO FLORIAN’S ACCEPTANCE OF OFFER. CHECK LOCAL BUILDING CODES PRIOR TO ORDERING. NOT RESPONSIBLE FOR TYPOGRAPHICAL ERRORS.</p>
+          <p style="margin-bottom: 10px; font-weight: 600; color: var(--text-main);">ALL PRICES AND AMOUNTS ARE IN US DOLLARS (USD). PRICES DO NOT INCLUDE INSTALLATION, FREIGHT (unless included above), UNLOADING OF FREIGHT, TAXES (except SC sales tax when applicable), SHOP DRAWINGS (unless specifically included above), PERMITS, BONDING, SITE PREPARATION, FLASHINGS, CAULK, ANCHORS, MASONRY, ELECTRIC WIRING AND HOOKUPS, PLUMBING AND DUCTING, FINAL CLEANING/WASHING, AND ANY OTHER ACCESSORIES/SERVICES NOT SHOWN OR ITEMIZED ABOVE. PRICES ARE SUBJECT TO CHANGE WITHOUT NOTICE PRIOR TO FLORIAN’S ACCEPTANCE OF OFFER. CHECK LOCAL BUILDING CODES PRIOR TO ORDERING. NOT RESPONSIBLE FOR TYPOGRAPHICAL ERRORS.</p>
           <p style="margin-bottom: 10px;">Please review the terms and specifications within this “Sales Order” and call the above listed salesperson with any modifications or changes. If the above described system meets to your satisfaction, please sign this Sales Order below and return it to us as soon as possible together with your payment of the above Deposit Amount. Payment may be made by major credit card (please include your account information below), cashier’s check, money order, or certified check. This Deposit payment constitutes full and final settlement of the allocation of primary raw materials and any credit card remittance is not cancelable. By executing this Sales Agreement and including your credit card information below, you hereby authorize that your credit card be charged the Deposit Amount. Upon our receipt and acceptance of your order and deposit, we will send you an order acknowledgment and confirmation. The balance of the Purchase Price due shall be due COD but arrangements may be made to pay prior to shipping pursuant to terms provided by Florian in order to avoid additional COD charges.</p>
           <p style="margin-bottom: 0;"><strong>Lead Time:</strong> Lead times are approximately 10 weeks from the date the Florian shop drawings are approved. <strong>Payment:</strong> Materials deposit is 35% of total, with remaining balance, shipping, and fees due prior to shipping.</p>
         </div>
@@ -11644,7 +11644,7 @@ window.PDFGenerator = (function () {
         </div>
         <div style="text-align: right;">
           <div><strong>${modelData.frameType} ${modelData.model}</strong></div>
-          <div>Total: <strong>${fmtMoney(pricing.grandTotal)}</strong></div>
+          <div>Total: <strong>${fmtMoney(pricing.grandTotal)} USD</strong></div>
         </div>
       </div>
     `;
@@ -11714,11 +11714,11 @@ window.PDFGenerator = (function () {
     document.getElementById("summary-dims-subtitle").textContent =
       `Projection: ${modelData.projection} × Length: ${bayLengthText}`;
     const grandTotalEl = document.getElementById("summary-grand-total");
-    if (grandTotalEl) grandTotalEl.textContent = fmtMoney(pricing.grandTotal);
+    if (grandTotalEl) grandTotalEl.textContent = `${fmtMoney(pricing.grandTotal)} USD`;
     const depositSubEl = document.getElementById("summary-deposit-sub");
     if (depositSubEl) {
       const depAmt = Math.round(pricing.grandTotal * 0.35);
-      depositSubEl.textContent = `35% Deposit: ${fmtMoney(depAmt)} • Bal: ${fmtMoney(pricing.grandTotal - depAmt)}`;
+      depositSubEl.textContent = `35% Deposit: ${fmtMoney(depAmt)} USD • Bal: ${fmtMoney(pricing.grandTotal - depAmt)} USD`;
     }
 
     // Render 2D CAD & 3D Interactive View
@@ -11936,8 +11936,8 @@ window.PDFGenerator = (function () {
 
     rows.push(`
       <tr class="total-row">
-        <td colspan="2">TOTAL QUOTE PRICE</td>
-        <td class="num">${fmtMoney(pricing.grandTotal)}</td>
+        <td colspan="2">TOTAL QUOTE PRICE (USD)</td>
+        <td class="num">${fmtMoney(pricing.grandTotal)} USD</td>
       </tr>
     `);
 
@@ -12202,7 +12202,7 @@ window.PDFGenerator = (function () {
               <th>Room Model</th>
               <th>Bays / Length</th>
               <th>Gables</th>
-              <th>Total Price</th>
+              <th>Total Price (USD)</th>
               <th>Actions</th>
             </tr>
           </thead>
@@ -12223,7 +12223,7 @@ window.PDFGenerator = (function () {
                 <td><strong>${q.frameType} ${q.model}</strong> (${q.frameDesign}, ${q.pitch})</td>
                 <td>${q.bayLengthText}</td>
                 <td>${q.gableSidesText || `${q.gables} Gable(s)`}</td>
-                <td><strong style="color: var(--primary);">${fmtMoney(q.grandTotal)}</strong></td>
+                <td><strong style="color: var(--primary);">${fmtMoney(q.grandTotal)} USD</strong></td>
                 <td style="white-space: nowrap;">
                   <button type="button" class="btn btn-outline btn-sm" data-restore-idx="${origIdx}">Load</button>
                   <button type="button" class="btn btn-outline btn-sm" data-preview-idx="${origIdx}">Sheet / PDF</button>
@@ -12731,7 +12731,7 @@ window.PDFGenerator = (function () {
           "Frame_Type", "Model", "Frame_Design", "Pitch", "Bays", "Bays_Length",
           "Gables", "Finish", "Glazing_Summary", "Accessories_Summary", "Optional_Accessories",
           "Discount_Pct", "Discount_Amount", "Freight", "ESC",
-          "Subtotal", "SC_Tax", "Total_Quote", "Deposit_35"
+          "Subtotal", "SC_Tax", "Total_Quote", "Deposit_35", "Currency"
         ];
         const rows = list.map((q) => {
           const c = q.customer || {};
@@ -12768,7 +12768,8 @@ window.PDFGenerator = (function () {
             Subtotal: subtotal,
             SC_Tax: tax,
             Total_Quote: total,
-            Deposit_35: deposit
+            Deposit_35: deposit,
+            Currency: "USD"
           };
         });
         const todayStr = new Date().toISOString().slice(0, 10);
