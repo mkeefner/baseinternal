@@ -1442,6 +1442,36 @@ select option:disabled {
               <div class="acc-list" id="acc-fans-benches-list"></div>
             </div>
           </div>
+
+          <!-- STEP 5: FREIGHT, ESC & DISCOUNT -->
+          <div class="card">
+            <div class="card-header">
+              <h2><span class="step-badge">5</span> Freight, ESC &amp; Discount</h2>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-clear-adjustments">
+                Clear Adjustments
+              </button>
+            </div>
+            <div class="card-body">
+              <div class="form-grid">
+                <div class="form-group col-4">
+                  <label for="input-freight">Freight ($)</label>
+                  <input type="number" id="input-freight" class="form-control" min="0" step="1" placeholder="0" />
+                </div>
+                <div class="form-group col-4">
+                  <label for="input-esc">ESC ($)</label>
+                  <input type="number" id="input-esc" class="form-control" min="0" step="1" placeholder="0" />
+                </div>
+                <div class="form-group col-4">
+                  <label for="input-discount-val">Discount (%)</label>
+                  <input type="number" id="input-discount-val" class="form-control" min="0" max="100" step="0.5" placeholder="0" />
+                </div>
+              </div>
+              <div id="adjustments-live-summary" style="margin-top: 10px; padding: 8px 12px; background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 6px; font-size: 12px; color: var(--text-muted); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px;">
+                <span>Discount is rounded to the nearest whole dollar and only shown on the PDF when greater than 0.</span>
+                <strong id="display-discount-dollar" style="color: var(--primary);">$0</strong>
+              </div>
+            </div>
+          </div>
         </div>
 
         <!-- RIGHT COLUMN: LIVE ROOM PREVIEW & SUBMIT -->
@@ -9336,7 +9366,10 @@ window.PDFGenerator = (function () {
       summaryRows.push({ label: `Discount (${pricing.discountLabel}):`, value: "-" + formatMoney(pricing.discountAmount) });
     }
     if (pricing.freightAmount > 0) {
-      summaryRows.push({ label: "Estimated Freight / Crating:", value: formatMoney(pricing.freightAmount) });
+      summaryRows.push({ label: "Freight:", value: formatMoney(pricing.freightAmount) });
+    }
+    if (pricing.escAmount > 0) {
+      summaryRows.push({ label: "ESC:", value: formatMoney(pricing.escAmount) });
     }
     if (pricing.taxAmount > 0) {
       summaryRows.push({ label: `SC Sales Tax (${pricing.taxRate}%):`, value: formatMoney(pricing.taxAmount) });
@@ -9501,9 +9534,10 @@ window.PDFGenerator = (function () {
 
     // Custom Line Items & Adjustments
     customItems: [],
-    discountType: "none",
+    discountType: "percent",
     discountVal: 0,
     freight: 0,
+    esc: 0,
     taxRate: 0,
     scTaxRate: 7,
     notes: ""
@@ -9905,16 +9939,16 @@ window.PDFGenerator = (function () {
     const preDiscountTotal =
       roomSubtotal + glazingTotal + accessoriesTotal + customItemsTotal;
 
-    // 8. Discount, Freight, Tax
+    // 8. Discount, Freight, ESC, Tax
     let discountAmount = 0;
     let discountLabel = "";
     const dVal = Math.max(0, Number(state.discountVal) || 0);
-    if (state.discountType === "percent" && dVal > 0) {
+    if (dVal > 0 && state.discountType === "fixed") {
+      discountAmount = Math.round(dVal);
+      discountLabel = "Fixed";
+    } else if (dVal > 0) {
       discountAmount = Math.round(preDiscountTotal * (dVal / 100));
       discountLabel = `${dVal}%`;
-    } else if (state.discountType === "fixed" && dVal > 0) {
-      discountAmount = dVal;
-      discountLabel = "Fixed";
     }
 
     const company = {
@@ -9942,10 +9976,11 @@ window.PDFGenerator = (function () {
     const isSouthCarolina = stateIsSC || (normState === "" && zipIsSC);
 
     const afterDiscount = Math.max(0, preDiscountTotal - discountAmount);
-    const freightAmount = Math.max(0, Number(state.freight) || 0);
+    const freightAmount = Math.round(Math.max(0, Number(state.freight) || 0));
+    const escAmount = Math.round(Math.max(0, Number(state.esc) || 0));
     const taxRate = isSouthCarolina ? (Number(state.scTaxRate) || 7) : 0;
     const taxAmount = Math.round(afterDiscount * (taxRate / 100));
-    const grandTotal = Math.round(afterDiscount + freightAmount + taxAmount);
+    const grandTotal = Math.round(afterDiscount + freightAmount + escAmount + taxAmount);
 
     const quoteMeta = {
       quoteNumber: document.getElementById("quote-number").value.trim(),
@@ -9992,6 +10027,7 @@ window.PDFGenerator = (function () {
         discountAmount,
         discountLabel,
         freightAmount,
+        escAmount,
         taxRate,
         taxAmount,
         grandTotal
@@ -11492,9 +11528,18 @@ window.PDFGenerator = (function () {
             ${
               pricing.freightAmount > 0
                 ? `<tr>
-                    <td><div class="item-main">Estimated Freight &amp; Crating</div></td>
+                    <td><div class="item-main">Freight</div></td>
                     <td>Delivery</td>
                     <td class="num"><strong>${fmtMoney(pricing.freightAmount)}</strong></td>
+                  </tr>`
+                : ""
+            }
+            ${
+              pricing.escAmount > 0
+                ? `<tr>
+                    <td><div class="item-main">ESC</div></td>
+                    <td>ESC</td>
+                    <td class="num"><strong>${fmtMoney(pricing.escAmount)}</strong></td>
                   </tr>`
                 : ""
             }
@@ -11841,6 +11886,17 @@ window.PDFGenerator = (function () {
       }
     });
 
+    const dispDiscEl = document.getElementById("display-discount-dollar");
+    if (dispDiscEl) {
+      if (pricing.discountAmount > 0) {
+        dispDiscEl.style.color = "var(--danger)";
+        dispDiscEl.textContent = `Discount (${pricing.discountLabel}): -${fmtMoney(pricing.discountAmount)}`;
+      } else {
+        dispDiscEl.style.color = "var(--text-muted)";
+        dispDiscEl.textContent = "No discount ($0 — hidden on PDF)";
+      }
+    }
+
     if (pricing.discountAmount > 0) {
       rows.push(`
         <tr>
@@ -11853,9 +11909,18 @@ window.PDFGenerator = (function () {
     if (pricing.freightAmount > 0) {
       rows.push(`
         <tr>
-          <td><div class="item-main">Estimated Freight</div></td>
+          <td><div class="item-main">Freight</div></td>
           <td>Delivery</td>
           <td class="num"><strong>${fmtMoney(pricing.freightAmount)}</strong></td>
+        </tr>
+      `);
+    }
+    if (pricing.escAmount > 0) {
+      rows.push(`
+        <tr>
+          <td><div class="item-main">ESC</div></td>
+          <td>ESC</td>
+          <td class="num"><strong>${fmtMoney(pricing.escAmount)}</strong></td>
         </tr>
       `);
     }
@@ -12093,6 +12158,12 @@ window.PDFGenerator = (function () {
       if (quoteRepEl) quoteRepEl.value = q.preparedBy || "";
       const notesEl = document.getElementById("input-notes");
       if (notesEl) notesEl.value = q.savedState.notes || "";
+      const freightEl = document.getElementById("input-freight");
+      if (freightEl) freightEl.value = state.freight ? String(state.freight) : "";
+      const escEl = document.getElementById("input-esc");
+      if (escEl) escEl.value = state.esc ? String(state.esc) : "";
+      const discEl = document.getElementById("input-discount-val");
+      if (discEl) discEl.value = state.discountVal ? String(state.discountVal) : "";
 
       const restoredModel = DATA.models.find(
         (m) => m.frameType === state.frameType && m.model === state.selectedModelCode
@@ -12225,6 +12296,10 @@ window.PDFGenerator = (function () {
       glazingSummary,
       accessoriesSummary,
       optionalAccessoriesSummary,
+      discountPct: Number(state.discountVal) || 0,
+      discountAmount: qs.pricing.discountAmount || 0,
+      freightAmount: qs.pricing.freightAmount || 0,
+      escAmount: qs.pricing.escAmount || 0,
       subtotal: Math.round((qs.pricing.grandTotal - qs.pricing.taxAmount) * 100) / 100,
       taxAmount: qs.pricing.taxAmount,
       grandTotal: qs.pricing.grandTotal,
@@ -12484,6 +12559,16 @@ window.PDFGenerator = (function () {
       state.sideVentId = "NONE";
       state.sideVentQty = 1;
       state.sideVentOptional = false;
+      state.discountType = "percent";
+      state.discountVal = 0;
+      state.freight = 0;
+      state.esc = 0;
+      const fEl = document.getElementById("input-freight");
+      if (fEl) fEl.value = "";
+      const eEl = document.getElementById("input-esc");
+      if (eEl) eEl.value = "";
+      const dEl = document.getElementById("input-discount-val");
+      if (dEl) dEl.value = "";
 
       syncPillGroup("pill-frame-type", "Geneva");
       syncPillGroup("pill-frame-design", "Lean To");
@@ -12514,15 +12599,36 @@ window.PDFGenerator = (function () {
     const inputDiscountVal = document.getElementById("input-discount-val");
     if (inputDiscountVal) {
       inputDiscountVal.addEventListener("input", (e) => {
-        state.discountVal = Number(e.target.value) || 0;
+        state.discountType = "percent";
+        state.discountVal = Math.max(0, Math.min(100, Number(e.target.value) || 0));
         updateSummariesOnly();
       });
     }
     const inputFreight = document.getElementById("input-freight");
     if (inputFreight) {
       inputFreight.addEventListener("input", (e) => {
-        state.freight = Number(e.target.value) || 0;
+        state.freight = Math.max(0, Number(e.target.value) || 0);
         updateSummariesOnly();
+      });
+    }
+    const inputEsc = document.getElementById("input-esc");
+    if (inputEsc) {
+      inputEsc.addEventListener("input", (e) => {
+        state.esc = Math.max(0, Number(e.target.value) || 0);
+        updateSummariesOnly();
+      });
+    }
+    const btnClearAdj = document.getElementById("btn-clear-adjustments");
+    if (btnClearAdj) {
+      btnClearAdj.addEventListener("click", () => {
+        state.freight = 0;
+        state.esc = 0;
+        state.discountVal = 0;
+        if (inputFreight) inputFreight.value = "";
+        if (inputEsc) inputEsc.value = "";
+        if (inputDiscountVal) inputDiscountVal.value = "";
+        updateSummariesOnly();
+        showToast("Cleared Freight, ESC & Discount");
       });
     }
     const inputTaxRate = document.getElementById("input-tax-rate");
@@ -12624,6 +12730,7 @@ window.PDFGenerator = (function () {
           "Customer_Phone", "Customer_Address", "Customer_City", "Customer_State", "Customer_Zip",
           "Frame_Type", "Model", "Frame_Design", "Pitch", "Bays", "Bays_Length",
           "Gables", "Finish", "Glazing_Summary", "Accessories_Summary", "Optional_Accessories",
+          "Discount_Pct", "Discount_Amount", "Freight", "ESC",
           "Subtotal", "SC_Tax", "Total_Quote", "Deposit_35"
         ];
         const rows = list.map((q) => {
@@ -12654,6 +12761,10 @@ window.PDFGenerator = (function () {
             Glazing_Summary: q.glazingSummary || "",
             Accessories_Summary: q.accessoriesSummary || "",
             Optional_Accessories: q.optionalAccessoriesSummary || "",
+            Discount_Pct: q.discountPct || 0,
+            Discount_Amount: q.discountAmount || 0,
+            Freight: q.freightAmount || 0,
+            ESC: q.escAmount || 0,
             Subtotal: subtotal,
             SC_Tax: tax,
             Total_Quote: total,
