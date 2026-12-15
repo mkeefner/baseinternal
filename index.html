@@ -9536,6 +9536,8 @@ window.PDFGenerator = (function () {
     clearspanOptional: false,
     finishOption: "mill", // 'mill' (Geneva included), 'bronze', or 'white'
     finishOptional: false,
+    finishOptionalBronze: false,
+    finishOptionalWhite: false,
 
     // Glazing Upgrade State
     glazingPerZone: false,
@@ -9685,8 +9687,10 @@ window.PDFGenerator = (function () {
     if (modelData.frameType === "Sierra" && state.finishOption === "mill") {
       state.finishOption = "bronze";
     }
-    if (modelData.frameType === "Sierra" || state.finishOption === "mill") {
+    if (modelData.frameType === "Sierra") {
       state.finishOptional = false;
+      state.finishOptionalBronze = false;
+      state.finishOptionalWhite = false;
     }
 
     const paintBase = Number(modelData.paint3Bay) || 0;
@@ -9722,25 +9726,27 @@ window.PDFGenerator = (function () {
       }
       const paintFormula = formulaParts.join(" + ");
 
-      if (state.finishOption === "bronze" || state.finishOption === "white") {
+      if (state.finishOptional && (state.finishOptionalBronze || state.finishOptionalWhite)) {
+        const optColors = [];
+        if (state.finishOptionalBronze) optColors.push("Dark Bronze");
+        if (state.finishOptionalWhite) optColors.push("White");
+        const optColorLabel = `${optColors.join(" or ")} High Solids Paint`;
+        finishLabel = "Mill Finish (Included)";
+        finishCost = 0;
+        finishFormulaText = `Included standard (${optColorLabel} quoted as Optional below)`;
+        finishOptionalItem = {
+          category: "Frame Finish Option",
+          name: `Frame Finish: ${optColorLabel} (Geneva Upgrade)`,
+          qtyText: "Paint Upgrade",
+          unitText: fmtMoney(finishAvailableUpgradeCost),
+          subtitle: paintFormula,
+          total: finishAvailableUpgradeCost
+        };
+      } else if (state.finishOption === "bronze" || state.finishOption === "white") {
         const colorName = state.finishOption === "white" ? "White High Solids Paint" : "Dark Bronze High Solids Paint";
-        if (state.finishOptional) {
-          finishLabel = "Mill Finish (Included)";
-          finishCost = 0;
-          finishFormulaText = `Included standard (${colorName} quoted as Optional below)`;
-          finishOptionalItem = {
-            category: "Frame Finish Option",
-            name: `Frame Finish: ${colorName} (Geneva Upgrade)`,
-            qtyText: "Paint Upgrade",
-            unitText: fmtMoney(finishAvailableUpgradeCost),
-            subtitle: paintFormula,
-            total: finishAvailableUpgradeCost
-          };
-        } else {
-          finishLabel = `${colorName} (Upgrade)`;
-          finishCost = finishAvailableUpgradeCost;
-          finishFormulaText = paintFormula;
-        }
+        finishLabel = `${colorName} (Upgrade)`;
+        finishCost = finishAvailableUpgradeCost;
+        finishFormulaText = paintFormula;
       } else {
         state.finishOption = "mill";
         finishLabel = "Mill Finish (Included)";
@@ -10962,16 +10968,16 @@ window.PDFGenerator = (function () {
         </div>
       `;
     } else {
-      const isMill = finishOption === "mill";
-      const isBronze = finishOption === "bronze";
-      const isWhite = finishOption === "white";
-      const isOpt = !isMill && !!state.finishOptional;
+      const isOpt = !!state.finishOptional && (state.finishOptionalBronze || state.finishOptionalWhite);
+      const isMill = !isOpt && finishOption === "mill";
+      const isBronze = isOpt ? !!state.finishOptionalBronze : finishOption === "bronze";
+      const isWhite = isOpt ? !!state.finishOptionalWhite : finishOption === "white";
       const upgPriceStr = fmtMoney(pricing.finishAvailableUpgradeCost);
 
       container.innerHTML = `
         <div class="structural-box optional-upgrade" style="margin-top: 12px; flex-wrap: wrap; ${isOpt ? "background: #fdf8ef; border-color: #ecc98e;" : ""}">
           <div class="structural-info" style="flex: 1;">
-            <h4>Frame Finish Selection (Geneva — Mill Included, Paint Upgrade +${upgPriceStr})${isOpt ? ' <span style="color:#8f4f10; font-weight:800;">• Paint Quoted as Optional</span>' : ""}</h4>
+            <h4>Frame Finish Selection (Geneva — Mill Included, Paint Upgrade +${upgPriceStr})${isOpt ? ' <span style="color:#8f4f10; font-weight:800;">• Paint Quoted as Optional (Select Dark Bronze, White, or Both)</span>' : ""}</h4>
             <div style="display: flex; align-items: center; gap: 18px; margin-top: 8px; flex-wrap: wrap;">
               <label class="checkbox-label">
                 <input type="checkbox" data-finish-chk="mill" ${isMill ? "checked" : ""} />
@@ -10985,7 +10991,7 @@ window.PDFGenerator = (function () {
                 <input type="checkbox" data-finish-chk="white" ${isWhite ? "checked" : ""} />
                 <span>White Paint (+${upgPriceStr})</span>
               </label>
-              <label class="acc-opt-toggle ${isOpt ? "active" : ""}" title="Quote painted finish (Bronze or White) as an Optional add-on while keeping Mill in the base total">
+              <label class="acc-opt-toggle ${isOpt ? "active" : ""}" title="Quote Dark Bronze and/or White paint as an Optional add-on while keeping Mill in the base total">
                 <input type="checkbox" id="chk-finish-optional" ${isOpt ? "checked" : ""} />
                 <span>Optional</span>
               </label>
@@ -10999,14 +11005,37 @@ window.PDFGenerator = (function () {
     container.querySelectorAll("[data-finish-chk]").forEach((chk) => {
       chk.addEventListener("change", (e) => {
         const val = e.currentTarget.getAttribute("data-finish-chk");
+        if (modelData.frameType === "Geneva" && state.finishOptional) {
+          if (val === "mill") {
+            state.finishOption = "mill";
+            state.finishOptional = false;
+            state.finishOptionalBronze = false;
+            state.finishOptionalWhite = false;
+          } else {
+            if (val === "bronze") state.finishOptionalBronze = e.currentTarget.checked;
+            if (val === "white") state.finishOptionalWhite = e.currentTarget.checked;
+            if (!state.finishOptionalBronze && !state.finishOptionalWhite) {
+              state.finishOptional = false;
+              state.finishOption = "mill";
+            }
+          }
+          updateSummariesOnly();
+          return;
+        }
         if (e.currentTarget.checked) {
           state.finishOption = val;
-          if (val === "mill") state.finishOptional = false;
+          if (val === "mill") {
+            state.finishOptional = false;
+            state.finishOptionalBronze = false;
+            state.finishOptionalWhite = false;
+          }
         } else {
           // If unchecking an upgrade on Geneva, revert to Mill; on Sierra, toggle to the other included paint
           if (modelData.frameType === "Geneva") {
             state.finishOption = "mill";
             state.finishOptional = false;
+            state.finishOptionalBronze = false;
+            state.finishOptionalWhite = false;
           } else {
             state.finishOption = val === "bronze" ? "white" : "bronze";
           }
@@ -11018,9 +11047,31 @@ window.PDFGenerator = (function () {
     const chkFinOpt = document.getElementById("chk-finish-optional");
     if (chkFinOpt) {
       chkFinOpt.addEventListener("change", (e) => {
-        state.finishOptional = e.target.checked;
-        if (state.finishOptional && state.finishOption === "mill") {
-          state.finishOption = "bronze";
+        if (e.target.checked) {
+          state.finishOptional = true;
+          if (state.finishOption === "bronze") {
+            state.finishOptionalBronze = true;
+            state.finishOptionalWhite = false;
+          } else if (state.finishOption === "white") {
+            state.finishOptionalBronze = false;
+            state.finishOptionalWhite = true;
+          } else {
+            // Coming from Mill: select BOTH Dark Bronze and White by default
+            state.finishOptionalBronze = true;
+            state.finishOptionalWhite = true;
+          }
+          state.finishOption = "mill";
+        } else {
+          state.finishOptional = false;
+          if (state.finishOptionalBronze && !state.finishOptionalWhite) {
+            state.finishOption = "bronze";
+          } else if (state.finishOptionalWhite && !state.finishOptionalBronze) {
+            state.finishOption = "white";
+          } else {
+            state.finishOption = "mill";
+          }
+          state.finishOptionalBronze = false;
+          state.finishOptionalWhite = false;
         }
         updateSummariesOnly();
       });
@@ -12674,6 +12725,8 @@ window.PDFGenerator = (function () {
             state.glazingSierra5527Optional = false;
             state.clearspanOptional = false;
             state.finishOptional = false;
+            state.finishOptionalBronze = false;
+            state.finishOptionalWhite = false;
           }
           state[stateKey] = nextVal;
           syncPillGroup(groupId, state[stateKey]);
@@ -12835,6 +12888,8 @@ window.PDFGenerator = (function () {
       state.includeClearspan = false;
       state.clearspanOptional = false;
       state.finishOptional = false;
+      state.finishOptionalBronze = false;
+      state.finishOptionalWhite = false;
       state.glazingPerZone = false;
       state.glazingWholeRoom = "standard";
       state.glazingRoof = "standard";
