@@ -1452,13 +1452,42 @@ select option:disabled {
 
           <!-- STEP 5: FREIGHT, ESC & DISCOUNT -->
           <div class="card">
-            <div class="card-header">
+            <div class="card-header" style="flex-wrap: wrap; gap: 8px;">
               <h2><span class="step-badge">5</span> Freight, ESC &amp; Discount</h2>
-              <button type="button" class="btn btn-outline btn-sm" id="btn-clear-adjustments">
-                Clear Adjustments
-              </button>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-auto-calc-weights-esc">
+                  Auto-Calc Weights &amp; ESC
+                </button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-clear-adjustments">
+                  Clear Adjustments
+                </button>
+              </div>
             </div>
             <div class="card-body">
+              <!-- Room Weights Breakdown (Editable) -->
+              <div style="background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin-bottom: 14px;">
+                <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 10px;">
+                  <span style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.03em; color: var(--primary);">
+                    Estimated Room Shipping Weights (Editable)
+                  </span>
+                  <span id="display-weight-total-badge" style="font-size: 12.5px; font-weight: 700; color: var(--primary);">
+                    Total: 0 lbs (<span id="display-weight-sqft-ref">0</span> sq ft glass)
+                  </span>
+                </div>
+                <div class="form-grid">
+                  <div class="form-group col-6">
+                    <label for="input-weight-aluminum">Aluminum — Class 60</label>
+                    <input type="number" id="input-weight-aluminum" class="form-control" min="0" step="0.1" placeholder="0" />
+                    <div id="lbl-weight-alum-formula" style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">Auto: 2.25 × 0 sq ft glass</div>
+                  </div>
+                  <div class="form-group col-6">
+                    <label for="input-weight-glass">Glass — Class 70</label>
+                    <input type="number" id="input-weight-glass" class="form-control" min="0" step="0.1" placeholder="0" />
+                    <div id="lbl-weight-glass-formula" style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">Auto: 3.5 × 0 sq ft glass</div>
+                  </div>
+                </div>
+              </div>
+
               <div class="form-grid">
                 <div class="form-group col-4">
                   <label for="input-freight">Freight ($ USD)</label>
@@ -1467,6 +1496,7 @@ select option:disabled {
                 <div class="form-group col-4">
                   <label for="input-esc">ESC ($ USD)</label>
                   <input type="number" id="input-esc" class="form-control" min="0" step="1" placeholder="0" />
+                  <div id="lbl-esc-formula" style="font-size: 11px; color: var(--text-muted); margin-top: 3px;">Auto: 1.18 × 0 sq ft glass</div>
                 </div>
                 <div class="form-group col-4">
                   <label for="input-discount-val">Discount (%)</label>
@@ -9535,6 +9565,8 @@ window.PDFGenerator = (function () {
     includeClearspan: false,
     clearspanOptional: false,
     finishOption: "mill", // 'mill' (Geneva included), 'bronze', or 'white'
+    sierraFinishBronze: true,
+    sierraFinishWhite: false,
     finishOptional: false,
     finishOptionalBronze: false,
     finishOptionalWhite: false,
@@ -9565,6 +9597,12 @@ window.PDFGenerator = (function () {
     discountVal: 0,
     freight: 0,
     esc: 0,
+    escManual: false,
+    weightAlum: 0,
+    weightAlumManual: false,
+    weightGlass: 0,
+    weightGlassManual: false,
+    lastAutoSqFt: null,
     taxRate: 0,
     scTaxRate: 7,
     notes: ""
@@ -9709,10 +9747,15 @@ window.PDFGenerator = (function () {
     let finishOptionalItem = null;
 
     if (modelData.frameType === "Sierra") {
-      finishLabel =
-        state.finishOption === "white"
-          ? "White High Solids Paint (Included)"
-          : "Dark Bronze High Solids Paint (Included)";
+      const hasBronze = state.sierraFinishBronze !== undefined ? !!state.sierraFinishBronze : state.finishOption !== "white";
+      const hasWhite = state.sierraFinishWhite !== undefined ? !!state.sierraFinishWhite : state.finishOption === "white";
+      if (hasBronze && hasWhite) {
+        finishLabel = "Choice of Either Dark Bronze or White High Solids Frame Finish Available";
+      } else if (hasWhite) {
+        finishLabel = "White High Solids Paint (Included)";
+      } else {
+        finishLabel = "Dark Bronze High Solids Paint (Included)";
+      }
       finishCost = 0;
       finishFormulaText = "Included standard with Sierra room";
     } else {
@@ -9768,8 +9811,24 @@ window.PDFGenerator = (function () {
     const totalGableSqFt = modelData.gableSqFt * gables;
     const totalGlazingSqFt = totalRoofSqFt + totalWallSqFt + totalGableSqFt;
 
-    const glassWeightLbs = Math.round(totalGlazingSqFt * 3.5 * 10) / 10;
-    const aluminumWeightLbs = Math.round(totalGlazingSqFt * 2 * 10) / 10;
+    const autoGlassWeightLbs = Math.round(totalGlazingSqFt * 3.5 * 10) / 10;
+    const autoAluminumWeightLbs = Math.round(totalGlazingSqFt * 2.25 * 10) / 10;
+    const autoEscAmount = Math.round(totalGlazingSqFt * 1.18);
+
+    // Auto-populate weights & ESC whenever glazing sq ft changes (unless user manually overrode them)
+    if (state.lastAutoSqFt !== totalGlazingSqFt) {
+      state.lastAutoSqFt = totalGlazingSqFt;
+      if (!state.weightAlumManual) state.weightAlum = autoAluminumWeightLbs;
+      if (!state.weightGlassManual) state.weightGlass = autoGlassWeightLbs;
+      if (!state.escManual) state.esc = autoEscAmount;
+    }
+
+    const aluminumWeightLbs = state.weightAlumManual
+      ? Math.max(0, Number(state.weightAlum) || 0)
+      : autoAluminumWeightLbs;
+    const glassWeightLbs = state.weightGlassManual
+      ? Math.max(0, Number(state.weightGlass) || 0)
+      : autoGlassWeightLbs;
     const totalWeightLbs = Math.round((glassWeightLbs + aluminumWeightLbs) * 10) / 10;
 
     const specs = {
@@ -9781,6 +9840,9 @@ window.PDFGenerator = (function () {
       totalWallSqFt,
       totalGableSqFt,
       totalGlazingSqFt,
+      autoAluminumWeightLbs,
+      autoGlassWeightLbs,
+      autoEscAmount,
       glassWeightLbs,
       aluminumWeightLbs,
       totalWeightLbs,
@@ -10947,12 +11009,12 @@ window.PDFGenerator = (function () {
     const { modelData, finishOption, pricing } = quoteState;
 
     if (modelData.frameType === "Sierra") {
-      const isBronze = finishOption === "bronze";
-      const isWhite = finishOption === "white";
+      const isBronze = state.sierraFinishBronze !== undefined ? !!state.sierraFinishBronze : finishOption !== "white";
+      const isWhite = state.sierraFinishWhite !== undefined ? !!state.sierraFinishWhite : finishOption === "white";
       container.innerHTML = `
         <div class="structural-box auto-included" style="margin-top: 12px; flex-wrap: wrap;">
           <div class="structural-info" style="flex: 1;">
-            <h4>Frame Finish Selection (Sierra — High Solids Paint Included)</h4>
+            <h4>Frame Finish Selection (Sierra — High Solids Paint Included • Select One or Both)</h4>
             <div style="display: flex; align-items: center; gap: 22px; margin-top: 8px; flex-wrap: wrap;">
               <label class="checkbox-label">
                 <input type="checkbox" data-finish-chk="bronze" ${isBronze ? "checked" : ""} />
@@ -11005,6 +11067,19 @@ window.PDFGenerator = (function () {
     container.querySelectorAll("[data-finish-chk]").forEach((chk) => {
       chk.addEventListener("change", (e) => {
         const val = e.currentTarget.getAttribute("data-finish-chk");
+        if (modelData.frameType === "Sierra") {
+          if (val === "bronze") state.sierraFinishBronze = e.currentTarget.checked;
+          if (val === "white") state.sierraFinishWhite = e.currentTarget.checked;
+          // Ensure at least one Sierra finish remains checked
+          if (!state.sierraFinishBronze && !state.sierraFinishWhite) {
+            if (val === "bronze") state.sierraFinishWhite = true;
+            else state.sierraFinishBronze = true;
+          }
+          // Sync 3D preview frame color (white if only white selected, else bronze)
+          state.finishOption = state.sierraFinishWhite && !state.sierraFinishBronze ? "white" : "bronze";
+          updateSummariesOnly();
+          return;
+        }
         if (modelData.frameType === "Geneva" && state.finishOptional) {
           if (val === "mill") {
             state.finishOption = "mill";
@@ -12195,6 +12270,38 @@ window.PDFGenerator = (function () {
       }
     });
 
+    // Sync Step 5 editable Room Weights (Aluminum Class 60, Glass Class 70) & ESC boxes
+    const alumInput = document.getElementById("input-weight-aluminum");
+    const glassInput = document.getElementById("input-weight-glass");
+    const escInput = document.getElementById("input-esc");
+    if (alumInput && document.activeElement !== alumInput) {
+      alumInput.value = specs.aluminumWeightLbs;
+    }
+    if (glassInput && document.activeElement !== glassInput) {
+      glassInput.value = specs.glassWeightLbs;
+    }
+    if (escInput && document.activeElement !== escInput) {
+      escInput.value = pricing.escAmount;
+    }
+    const fmtWt = (v) =>
+      Number.isInteger(v) ? v.toLocaleString("en-US") : v.toLocaleString("en-US", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+    const wtBadgeEl = document.getElementById("display-weight-total-badge");
+    if (wtBadgeEl) {
+      wtBadgeEl.innerHTML = `Total: <strong>${fmtWt(specs.totalWeightLbs)} lbs</strong> (${specs.totalGlazingSqFt.toLocaleString("en-US")} sq ft glass)`;
+    }
+    const alumFormulaEl = document.getElementById("lbl-weight-alum-formula");
+    if (alumFormulaEl) {
+      alumFormulaEl.textContent = `Auto: 2.25 × ${specs.totalGlazingSqFt} sq ft = ${fmtWt(specs.autoAluminumWeightLbs)} lbs${state.weightAlumManual ? " (edited)" : ""}`;
+    }
+    const glassFormulaEl = document.getElementById("lbl-weight-glass-formula");
+    if (glassFormulaEl) {
+      glassFormulaEl.textContent = `Auto: 3.5 × ${specs.totalGlazingSqFt} sq ft = ${fmtWt(specs.autoGlassWeightLbs)} lbs${state.weightGlassManual ? " (edited)" : ""}`;
+    }
+    const escFormulaEl = document.getElementById("lbl-esc-formula");
+    if (escFormulaEl) {
+      escFormulaEl.textContent = `Auto: 1.18 × ${specs.totalGlazingSqFt} sq ft = ${fmtMoney(specs.autoEscAmount)}${state.escManual ? " (edited)" : ""}`;
+    }
+
     const dispDiscEl = document.getElementById("display-discount-dollar");
     if (dispDiscEl) {
       if (pricing.discountAmount > 0) {
@@ -12904,6 +13011,10 @@ window.PDFGenerator = (function () {
       state.discountVal = 0;
       state.freight = 0;
       state.esc = 0;
+      state.escManual = false;
+      state.weightAlumManual = false;
+      state.weightGlassManual = false;
+      state.lastAutoSqFt = null;
       const fEl = document.getElementById("input-freight");
       if (fEl) fEl.value = "";
       const eEl = document.getElementById("input-esc");
@@ -12952,11 +13063,39 @@ window.PDFGenerator = (function () {
         updateSummariesOnly();
       });
     }
+    const inputWeightAlum = document.getElementById("input-weight-aluminum");
+    if (inputWeightAlum) {
+      inputWeightAlum.addEventListener("input", (e) => {
+        state.weightAlumManual = true;
+        state.weightAlum = Math.max(0, Number(e.target.value) || 0);
+        updateSummariesOnly();
+      });
+    }
+    const inputWeightGlass = document.getElementById("input-weight-glass");
+    if (inputWeightGlass) {
+      inputWeightGlass.addEventListener("input", (e) => {
+        state.weightGlassManual = true;
+        state.weightGlass = Math.max(0, Number(e.target.value) || 0);
+        updateSummariesOnly();
+      });
+    }
     const inputEsc = document.getElementById("input-esc");
     if (inputEsc) {
       inputEsc.addEventListener("input", (e) => {
+        state.escManual = true;
         state.esc = Math.max(0, Number(e.target.value) || 0);
         updateSummariesOnly();
+      });
+    }
+    const btnAutoWeightsEsc = document.getElementById("btn-auto-calc-weights-esc");
+    if (btnAutoWeightsEsc) {
+      btnAutoWeightsEsc.addEventListener("click", () => {
+        state.weightAlumManual = false;
+        state.weightGlassManual = false;
+        state.escManual = false;
+        state.lastAutoSqFt = null;
+        updateSummariesOnly();
+        showToast("Recalculated Aluminum (2.25×), Glass (3.5×), and ESC (1.18×) from total glass sq ft");
       });
     }
     const btnClearAdj = document.getElementById("btn-clear-adjustments");
@@ -12964,9 +13103,10 @@ window.PDFGenerator = (function () {
       btnClearAdj.addEventListener("click", () => {
         state.freight = 0;
         state.esc = 0;
+        state.escManual = true;
         state.discountVal = 0;
         if (inputFreight) inputFreight.value = "";
-        if (inputEsc) inputEsc.value = "";
+        if (inputEsc) inputEsc.value = "0";
         if (inputDiscountVal) inputDiscountVal.value = "";
         updateSummariesOnly();
         showToast("Cleared Freight, ESC & Discount");
