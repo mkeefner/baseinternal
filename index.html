@@ -1165,11 +1165,16 @@ select option:disabled {
         <div class="config-inputs-col">
           <!-- STEP 1: CUSTOMER & QUOTE INFO -->
           <div class="card">
-            <div class="card-header">
+            <div class="card-header" style="flex-wrap: wrap; gap: 8px;">
               <h2><span class="step-badge">1</span> Customer &amp; Quote Details</h2>
-              <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-company">
-                Company Header Settings
-              </button>
+              <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                <button type="button" class="btn btn-outline btn-sm" id="btn-clear-customer">
+                  Clear Customer Info
+                </button>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-toggle-company">
+                  Company Header Settings
+                </button>
+              </div>
             </div>
             <div class="card-body">
               <!-- Collapsible Company Branding Settings -->
@@ -12970,6 +12975,33 @@ window.PDFGenerator = (function () {
       const drawer = document.getElementById("company-settings-drawer");
       drawer.style.display = drawer.style.display === "none" ? "block" : "none";
     });
+
+    const btnClearCustomer = document.getElementById("btn-clear-customer");
+    if (btnClearCustomer) {
+      btnClearCustomer.addEventListener("click", () => {
+        [
+          "cust-name",
+          "cust-address",
+          "cust-city",
+          "cust-state",
+          "cust-zip",
+          "cust-phone",
+          "cust-email"
+        ].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.value = "";
+        });
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const qDateEl = document.getElementById("quote-date");
+        if (qDateEl) qDateEl.value = todayStr;
+        const qNumEl = document.getElementById("quote-number");
+        if (qNumEl) {
+          qNumEl.value = "Q-" + todayStr.replace(/-/g, "").slice(2) + "-" + Math.floor(100 + Math.random() * 900);
+        }
+        updateSummariesOnly();
+        showToast("Cleared customer details & generated new Quote #");
+      });
+    }
 
     ["company-name", "company-tagline", "company-contact"].forEach((id) => {
       const el = document.getElementById(id);
