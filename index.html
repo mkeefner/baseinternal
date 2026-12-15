@@ -10754,13 +10754,13 @@ window.PDFGenerator = (function () {
 
     if (cadEntry && (cadEntry.hex || cadEntry.path)) {
       return `
-        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%;">
+        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; overflow: hidden; padding: 4px 6px; box-sizing: border-box;">
           <img
             src="${__getPortableCadSrc(cadEntry)}"
             alt="${modelData.frameType} ${modelData.model} Official CAD Drawing"
-            style="max-width: 100%; max-height: 185px; width: auto; height: auto; object-fit: contain; border-radius: 4px;"
+            style="max-width: 100%; max-height: calc(100% - 26px); min-height: 0; flex: 0 1 auto; width: auto; height: auto; object-fit: contain; border-radius: 4px; display: block;"
           />
-          <div style="font-size: 11.5px; font-weight: 700; color: var(--primary); margin-top: 6px; text-align: center;">
+          <div style="flex: 0 0 auto; font-size: 11px; font-weight: 700; color: var(--primary); margin-top: 4px; line-height: 1.25; text-align: center; max-width: 100%;">
             ${modelData.frameType} ${modelData.model}  •  Proj: ${modelData.projection}  •  Length: ${specs.lengthOnly} (${quoteState.bays} Bays)
           </div>
         </div>
@@ -11916,10 +11916,10 @@ window.PDFGenerator = (function () {
           </div>
         </div>
 
-        <div class="quote-box" style="display: flex; flex-direction: column;">
+        <div class="quote-box" style="display: flex; flex-direction: column; overflow: hidden;">
           <div class="quote-box-title">Architectural Cross-Section Profile</div>
-          <div class="quote-box-content" style="flex: 1; display: flex; align-items: center; justify-content: center;">
-            <div style="width: 100%; height: 175px;">
+          <div class="quote-box-content" style="flex: 1; display: flex; align-items: center; justify-content: center; padding: 8px 10px; overflow: hidden;">
+            <div style="width: 100%; height: 195px; overflow: hidden;">
               ${buildArchitecturalSVG(quoteState)}
             </div>
           </div>
