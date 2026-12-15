@@ -1447,6 +1447,13 @@ select option:disabled {
                 <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">Select qty • Check "Optional" to list price if added (not in total)</span>
               </div>
               <div class="acc-list" id="acc-fans-benches-list"></div>
+
+              <!-- Cresting & Finials ($250 / bay) -->
+              <div class="acc-category-title" style="margin-top: 18px;">
+                <span>Cresting &amp; Finials</span>
+                <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">$250 per bay • Include or mark Optional</span>
+              </div>
+              <div id="cresting-finials-container"></div>
             </div>
           </div>
 
@@ -9590,6 +9597,8 @@ window.PDFGenerator = (function () {
     sideVentId: "NONE",
     sideVentQty: 1,
     sideVentOptional: false,
+    includeCrestingFinials: false,
+    crestingFinialsOptional: false,
 
     // Custom Line Items & Adjustments
     customItems: [],
@@ -10042,6 +10051,33 @@ window.PDFGenerator = (function () {
           selectedAccessories.push(rec);
         }
       }
+    }
+
+    // Cresting & Finials ($250 per bay — Included or Optional)
+    const crestingRatePerBay = 250;
+    const crestingTotal = Math.round(bays * crestingRatePerBay);
+    if (state.includeCrestingFinials && !state.crestingFinialsOptional) {
+      accessoriesTotal += crestingTotal;
+      selectedAccessories.push({
+        id: "cresting_finials",
+        category: "Cresting & Finials",
+        name: `Cresting & Finials (${bays} Bays @ $250/bay)`,
+        qty: bays,
+        price: crestingRatePerBay,
+        total: crestingTotal,
+        optional: false
+      });
+    } else if (state.crestingFinialsOptional) {
+      optionalAccessoriesTotal += crestingTotal;
+      optionalAccessories.push({
+        id: "cresting_finials",
+        category: "Cresting & Finials",
+        name: `Cresting & Finials (${bays} Bays @ $250/bay)`,
+        qty: bays,
+        price: crestingRatePerBay,
+        total: crestingTotal,
+        optional: true
+      });
     }
 
     // 7. Custom Line Items
@@ -11616,6 +11652,53 @@ window.PDFGenerator = (function () {
       chkSvOpt.checked = !!state.sideVentOptional;
       if (lblSvOpt) lblSvOpt.classList.toggle("active", svActive);
     }
+
+    // Render Cresting & Finials ($250 per bay)
+    const crestContainer = document.getElementById("cresting-finials-container");
+    if (crestContainer) {
+      const crestTotal = currentBays * 250;
+      const isInc = !!state.includeCrestingFinials && !state.crestingFinialsOptional;
+      const isOpt = !!state.crestingFinialsOptional;
+      const rowClass = isInc ? "selected" : isOpt ? "optional-item" : "";
+      const subText = isInc
+        ? `$250 / bay × ${currentBays} Bays • <strong>Included: ${fmtMoney(crestTotal)}</strong>`
+        : isOpt
+          ? `$250 / bay × ${currentBays} Bays • <strong style="color: #8f4f10;">Optional (not in total): +${fmtMoney(crestTotal)} if added</strong>`
+          : `$250 / bay × ${currentBays} Bays = ${fmtMoney(crestTotal)}`;
+      crestContainer.innerHTML = `
+        <div class="acc-item-row ${rowClass}">
+          <div class="acc-item-info">
+            <label class="checkbox-label" style="font-size: 13px; color: var(--text-main);">
+              <input type="checkbox" id="chk-include-cresting" ${isInc ? "checked" : ""} />
+              <span class="acc-item-name">Cresting &amp; Finials</span>
+            </label>
+            <div class="acc-item-price" style="margin-left: 22px;">${subText}</div>
+          </div>
+          <label class="acc-opt-toggle ${isOpt ? "active" : ""}" title="Show Cresting &amp; Finials as Optional (price if added without adding to room total)">
+            <input type="checkbox" id="chk-cresting-optional" ${isOpt ? "checked" : ""} />
+            <span>Optional</span>
+          </label>
+        </div>
+      `;
+      const chkInc = document.getElementById("chk-include-cresting");
+      if (chkInc) {
+        chkInc.addEventListener("change", (e) => {
+          state.includeCrestingFinials = e.target.checked;
+          if (state.includeCrestingFinials) state.crestingFinialsOptional = false;
+          renderAccessoriesSection();
+          updateSummariesOnly();
+        });
+      }
+      const chkOpt = document.getElementById("chk-cresting-optional");
+      if (chkOpt) {
+        chkOpt.addEventListener("change", (e) => {
+          state.crestingFinialsOptional = e.target.checked;
+          if (state.crestingFinialsOptional) state.includeCrestingFinials = false;
+          renderAccessoriesSection();
+          updateSummariesOnly();
+        });
+      }
+    }
   }
 
   function renderCustomItemsList() {
@@ -12560,6 +12643,8 @@ window.PDFGenerator = (function () {
       state.optionalAccessories = q.savedState.optionalAccessories || {};
       state.ridgeVentOptional = !!q.savedState.ridgeVentOptional;
       state.sideVentOptional = !!q.savedState.sideVentOptional;
+      state.includeCrestingFinials = !!q.savedState.includeCrestingFinials;
+      state.crestingFinialsOptional = !!q.savedState.crestingFinialsOptional;
       const c = q.customer || {};
       document.getElementById("cust-name").value = c.name || "";
       document.getElementById("cust-address").value = c.address || "";
@@ -12968,6 +13053,8 @@ window.PDFGenerator = (function () {
       state.sideVentId = "NONE";
       state.sideVentQty = 1;
       state.sideVentOptional = false;
+      state.includeCrestingFinials = false;
+      state.crestingFinialsOptional = false;
       renderAccessoriesSection();
       updateSummariesOnly();
       showToast("Cleared selected accessories");
@@ -13007,6 +13094,8 @@ window.PDFGenerator = (function () {
       state.sideVentId = "NONE";
       state.sideVentQty = 1;
       state.sideVentOptional = false;
+      state.includeCrestingFinials = false;
+      state.crestingFinialsOptional = false;
       state.discountType = "percent";
       state.discountVal = 0;
       state.freight = 0;
