@@ -11886,7 +11886,7 @@ window.PDFGenerator = (function () {
           ? `
       <div class="quote-box" style="margin-bottom: 20px; border-color: #ecc98e;">
         <div class="quote-box-title" style="background: #fdf4e7; color: #8f4f10; border-bottom-color: #f0cfa4;">
-          Optional Room Options &amp; Accessories (Not Included in Total — Price in USD If Added to Room)
+          Options and Accessories (Not Included in Total - Price Shown if Added to Room)
         </div>
         <table class="breakdown-table">
           <thead>
@@ -11911,12 +11911,6 @@ window.PDFGenerator = (function () {
             `
               )
               .join("")}
-            <tr style="background: #fdf4e7;">
-              <td colspan="2" style="font-size: 12px; color: #8f4f10; font-weight: 700;">
-                Combined Optional Add-Ons (Not included in Total Quote Price above)
-              </td>
-              <td class="num" style="font-size: 13.5px; color: #8f4f10;"><strong>+${fmtMoney(pricing.allOptionalTotal || 0)} USD</strong></td>
-            </tr>
           </tbody>
         </table>
       </div>
@@ -12260,7 +12254,7 @@ window.PDFGenerator = (function () {
       rows.push(`
         <tr style="background: #fdf4e7;">
           <td colspan="3" style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; color: #8f4f10; padding: 7px 16px;">
-            Optional Room Options &amp; Add-Ons (Not in Total — Price If Added)
+            Options and Accessories (Not Included in Total - Price Shown if Added to Room)
           </td>
         </tr>
       `);
