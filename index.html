@@ -1318,11 +1318,11 @@ select option:disabled {
                   </div>
                 </div>
 
-                <!-- Gable Ends (Left & Right Checkboxes) -->
+                <!-- Gable Ends (Left & Right Checkboxes + Optional Toggle) -->
                 <div class="form-group col-12" style="margin-top: 6px;">
-                  <label>Gable Ends (Select Left and/or Right)</label>
-                  <div class="gable-sides-box" style="justify-content: space-between; min-height: 40px; flex-wrap: wrap;">
-                    <div style="display: flex; align-items: center; gap: 22px;">
+                  <label>Gable Ends (Select Left and/or Right — or mark Optional)</label>
+                  <div class="gable-sides-box" style="justify-content: space-between; min-height: 40px; flex-wrap: wrap; gap: 10px;">
+                    <div style="display: flex; align-items: center; gap: 18px; flex-wrap: wrap;">
                       <label class="checkbox-label">
                         <input type="checkbox" id="chk-gable-left" />
                         <span>Left Gable</span>
@@ -1330,6 +1330,10 @@ select option:disabled {
                       <label class="checkbox-label">
                         <input type="checkbox" id="chk-gable-right" />
                         <span>Right Gable</span>
+                      </label>
+                      <label class="acc-opt-toggle" id="lbl-gable-opt" title="Show Gable Ends as an Optional add-on (price if added, not in room total)">
+                        <input type="checkbox" id="chk-gable-optional" />
+                        <span>Optional</span>
                       </label>
                     </div>
                     <span id="display-gable-rate" style="font-size: 13px; font-weight: 700; color: var(--primary);"></span>
@@ -1358,6 +1362,9 @@ select option:disabled {
 
               <!-- Quick Preset Cards -->
               <div class="glazing-tier-cards" id="glazing-tier-cards"></div>
+
+              <!-- Optional Glazing Quote Toggles (Geneva: Clear Insulated | Sierra: Low-E) -->
+              <div id="glazing-optional-bar" style="margin: 10px 0 12px;"></div>
 
               <!-- Zone Selectors (Always visible; Wall & Gable strictly restricted to Standard, Good [Geneva], & Better "G70") -->
               <div class="glazing-zone-grid">
@@ -8953,12 +8960,15 @@ window.PDFGenerator = (function () {
       gables,
       gableLeft,
       gableRight,
+      gableOptional,
       includeClearspan,
+      clearspanOptional,
       pricing,
       specs,
       glazingLines,
       selectedAccessories,
       optionalAccessories,
+      allOptionalItems,
       customItems,
       notes
     } = quoteState;
@@ -9204,7 +9214,9 @@ window.PDFGenerator = (function () {
 
     // 3. Gable Ends
     let gableSideNote = "No gable ends selected";
-    if (gables === 1) {
+    if (gableOptional && gables > 0) {
+      gableSideNote = "Quoted as Optional Add-On below (not in base total)";
+    } else if (gables === 1) {
       const side = gableLeft ? "Left Side" : (gableRight ? "Right Side" : "1 End");
       gableSideNote = `1 Individual Gable End (${side})`;
     } else if (gables === 2) {
@@ -9213,7 +9225,7 @@ window.PDFGenerator = (function () {
     lineItems.push({
       title: "Gable Ends",
       subtitle: gableSideNote,
-      qtyText: `${gables} Gable${gables === 1 ? "" : "s"}`,
+      qtyText: gableOptional && gables > 0 ? "Optional" : `${gables} Gable${gables === 1 ? "" : "s"}`,
       unitText: `${formatMoney(modelData.gableEndPrice)} / gable`,
       totalText: formatMoney(pricing.gablesCost)
     });
@@ -9240,7 +9252,7 @@ window.PDFGenerator = (function () {
             unitText: formatMoney(pricing.clearspanAvailableCost),
             totalText: formatMoney(pricing.clearspanCost)
           });
-        } else {
+        } else if (!clearspanOptional) {
           lineItems.push({
             title: "Clearspan Structural Option (Not Selected — Optional Upgrade)",
             subtitle: `Available for ${formatMoney(pricing.clearspanAvailableCost)} [${csFormula}]`,
@@ -9289,15 +9301,16 @@ window.PDFGenerator = (function () {
       });
     }
 
-    // 6b. Optional Accessories (Shown with Price If Added — Not Included in Quote Total)
-    if (Array.isArray(optionalAccessories) && optionalAccessories.length > 0) {
-      optionalAccessories.forEach((acc) => {
+    // 6b. Optional Room Options & Accessories (Shown with Price If Added — Not Included in Quote Total)
+    const pdfOptItems = Array.isArray(allOptionalItems) && allOptionalItems.length > 0 ? allOptionalItems : (optionalAccessories || []);
+    if (pdfOptItems.length > 0) {
+      pdfOptItems.forEach((opt) => {
         lineItems.push({
-          title: `[OPTIONAL] ${acc.name}`,
-          subtitle: `${acc.category} — Not included in total (price if added to room)`,
-          qtyText: `Opt (x${acc.qty})`,
-          unitText: formatMoney(acc.price),
-          totalText: `+${formatMoney(acc.total)} Opt`,
+          title: `[OPTIONAL] ${opt.name}`,
+          subtitle: `${opt.subtitle || opt.category} — Not in total (price if added)`,
+          qtyText: opt.qty ? `Opt (x${opt.qty})` : `Opt (${opt.qtyText || "Option"})`,
+          unitText: opt.unitText || formatMoney(opt.price || opt.total),
+          totalText: `+${formatMoney(opt.total)} Opt`,
           isOptional: true
         });
       });
@@ -9518,8 +9531,11 @@ window.PDFGenerator = (function () {
     gables: 0,
     gableLeft: false,
     gableRight: false,
+    gableOptional: false,
     includeClearspan: false,
+    clearspanOptional: false,
     finishOption: "mill", // 'mill' (Geneva included), 'bronze', or 'white'
+    finishOptional: false,
 
     // Glazing Upgrade State
     glazingPerZone: false,
@@ -9527,6 +9543,9 @@ window.PDFGenerator = (function () {
     glazingRoof: "standard",
     glazingWall: "standard",
     glazingGable: "standard",
+    glazingClearInsOptional: false, // Geneva: quote Clear Insulated as optional add-on
+    glazingSierraG70Optional: false, // Sierra: quote Low-E G70 All Around as optional add-on
+    glazingSierra5527Optional: false, // Sierra: quote Super Low-E 55/27 Roof + G70 Sides as optional add-on
 
     // Accessories State: map of accessory id -> quantity
     accessoryQtys: {},
@@ -9628,8 +9647,10 @@ window.PDFGenerator = (function () {
     const addBaysCost = addBays * modelData.addBayPrice;
     const roomBaseCost = base3BayCost + addBaysCost;
 
-    // 2. Gable Ends (priced individually: 1 gable = 1x, 2 gables = 2x)
-    const gablesCost = gables * modelData.gableEndPrice;
+    // 2. Gable Ends (priced individually: 1 gable = 1x, 2 gables = 2x; can be marked Optional)
+    const gablesFullCost = gables * modelData.gableEndPrice;
+    const isGableOptional = !!(state.gableOptional && gables > 0);
+    const gablesCost = isGableOptional ? 0 : gablesFullCost;
 
     // 3. Sierra Evenspan Collar Ties (auto-added for total number of bays when price > 0)
     let collarTiesCost = 0;
@@ -9641,9 +9662,15 @@ window.PDFGenerator = (function () {
       collarTiesCost = bays * modelData.clearspanOrCollarTie;
     }
 
-    // 4. Geneva Clearspan Option (3-Bay price + Add Bay price * (bays - 3))
+    // 4. Geneva Clearspan Option (3-Bay price + Add Bay price * (bays - 3); can be Included or Optional)
     let clearspanAvailableCost = 0;
     let clearspanCost = 0;
+    const isClearspanOptional = !!(
+      modelData.frameType === "Geneva" &&
+      modelData.clearspanOrCollarTie > 0 &&
+      state.clearspanOptional &&
+      !state.includeClearspan
+    );
     if (modelData.frameType === "Geneva" && modelData.clearspanOrCollarTie > 0) {
       clearspanAvailableCost =
         modelData.clearspanOrCollarTie + addBays * modelData.clearspanAddBay;
@@ -9654,9 +9681,12 @@ window.PDFGenerator = (function () {
 
     // 4b. Frame Finish Options
     // Sierra: Dark Bronze High Solids Paint or White High Solids Paint (Included — $0)
-    // Geneva: Mill Finish (Included — $0), or Dark Bronze / White High Solids Paint (Upgrade from paint3Bay, paintAddBay, paintGable)
+    // Geneva: Mill Finish (Included — $0), or Dark Bronze / White High Solids Paint (Upgrade or Optional)
     if (modelData.frameType === "Sierra" && state.finishOption === "mill") {
       state.finishOption = "bronze";
+    }
+    if (modelData.frameType === "Sierra" || state.finishOption === "mill") {
+      state.finishOptional = false;
     }
 
     const paintBase = Number(modelData.paint3Bay) || 0;
@@ -9672,6 +9702,7 @@ window.PDFGenerator = (function () {
     let finishLabel = "Mill Finish (Included)";
     let finishCost = 0;
     let finishFormulaText = "Standard Included Finish";
+    let finishOptionalItem = null;
 
     if (modelData.frameType === "Sierra") {
       finishLabel =
@@ -9691,14 +9722,25 @@ window.PDFGenerator = (function () {
       }
       const paintFormula = formulaParts.join(" + ");
 
-      if (state.finishOption === "bronze") {
-        finishLabel = "Dark Bronze High Solids Paint (Upgrade)";
-        finishCost = finishAvailableUpgradeCost;
-        finishFormulaText = paintFormula;
-      } else if (state.finishOption === "white") {
-        finishLabel = "White High Solids Paint (Upgrade)";
-        finishCost = finishAvailableUpgradeCost;
-        finishFormulaText = paintFormula;
+      if (state.finishOption === "bronze" || state.finishOption === "white") {
+        const colorName = state.finishOption === "white" ? "White High Solids Paint" : "Dark Bronze High Solids Paint";
+        if (state.finishOptional) {
+          finishLabel = "Mill Finish (Included)";
+          finishCost = 0;
+          finishFormulaText = `Included standard (${colorName} quoted as Optional below)`;
+          finishOptionalItem = {
+            category: "Frame Finish Option",
+            name: `Frame Finish: ${colorName} (Geneva Upgrade)`,
+            qtyText: "Paint Upgrade",
+            unitText: fmtMoney(finishAvailableUpgradeCost),
+            subtitle: paintFormula,
+            total: finishAvailableUpgradeCost
+          };
+        } else {
+          finishLabel = `${colorName} (Upgrade)`;
+          finishCost = finishAvailableUpgradeCost;
+          finishFormulaText = paintFormula;
+        }
       } else {
         state.finishOption = "mill";
         finishLabel = "Mill Finish (Included)";
@@ -9945,6 +9987,93 @@ window.PDFGenerator = (function () {
     const preDiscountTotal =
       roomSubtotal + glazingTotal + accessoriesTotal + customItemsTotal;
 
+    // 7b. Optional Room Options (Gables, Geneva Clearspan, Geneva Paint Finish, Geneva Clear Insulated, Sierra Low-E)
+    const optionalRoomOptions = [];
+    if (isGableOptional && gablesFullCost > 0) {
+      const gSidesList = [];
+      if (state.gableLeft) gSidesList.push("Left");
+      if (state.gableRight) gSidesList.push("Right");
+      optionalRoomOptions.push({
+        category: "Room Structure Option",
+        name: `Gable Ends (${gables} — ${gSidesList.join(" & ")})`,
+        subtitle: `${gables} Gable${gables === 1 ? "" : "s"} × ${fmtMoney(modelData.gableEndPrice)}/gable`,
+        qtyText: `${gables} Gable${gables === 1 ? "" : "s"}`,
+        unitText: fmtMoney(modelData.gableEndPrice),
+        total: gablesFullCost
+      });
+    }
+    if (isClearspanOptional && clearspanAvailableCost > 0) {
+      optionalRoomOptions.push({
+        category: "Structural Option",
+        name: "Clearspan Structural Upgrade (Geneva)",
+        subtitle: `3-Bay (${fmtMoney(modelData.clearspanOrCollarTie)}) + ${addBays} Add. × ${fmtMoney(modelData.clearspanAddBay)}`,
+        qtyText: `${bays} Bays`,
+        unitText: fmtMoney(clearspanAvailableCost),
+        total: clearspanAvailableCost
+      });
+    }
+    if (finishOptionalItem && finishOptionalItem.total > 0) {
+      optionalRoomOptions.push(finishOptionalItem);
+    }
+    if (isGeneva && state.glazingClearInsOptional) {
+      const gRoof = Math.round(bays * (modelData.goodRoof || 0));
+      const gWall = Math.round(bays * (modelData.goodWall || 0));
+      const gGable = Math.round(gables * (modelData.goodGable || 0));
+      const goodOptTotal = gRoof + gWall + gGable;
+      if (goodOptTotal > 0) {
+        optionalRoomOptions.push({
+          category: "Glazing Option",
+          name: "Clear Insulated Tempered Glass (Geneva)",
+          subtitle: `Roof (${fmtMoney(gRoof)}) + Walls (${fmtMoney(gWall)})${gables > 0 ? ` + Gables (${fmtMoney(gGable)})` : ""}`,
+          qtyText: `${totalGlazingSqFt} sq ft`,
+          unitText: fmtMoney(goodOptTotal),
+          total: goodOptTotal
+        });
+      }
+    }
+    if (!isGeneva) {
+      const g70Rate = getGlazingTier("g70").ratePerSqFt || 13.75;
+      const bestRate = getGlazingTier("55_27").ratePerSqFt || 24.0;
+      if (state.glazingSierraG70Optional && totalGlazingSqFt > 0) {
+        const g70OptTotal = Math.round(totalGlazingSqFt * g70Rate);
+        optionalRoomOptions.push({
+          category: "Glazing Option",
+          name: 'Low-E "G70" Glazing All Around (Sierra)',
+          subtitle: `Roof, Walls & Gables (${totalGlazingSqFt} sq ft @ $${g70Rate}/sq ft)`,
+          qtyText: `${totalGlazingSqFt} sq ft`,
+          unitText: `$${g70Rate}/sq ft`,
+          total: g70OptTotal
+        });
+      }
+      if (state.glazingSierra5527Optional && totalGlazingSqFt > 0) {
+        const sideSqFt = totalWallSqFt + totalGableSqFt;
+        const bestOptTotal = Math.round(totalRoofSqFt * bestRate) + Math.round(sideSqFt * g70Rate);
+        optionalRoomOptions.push({
+          category: "Glazing Option",
+          name: 'Super Low-E "55/27" Roof + Low-E "G70" Sides (Sierra)',
+          subtitle: `Roof ${totalRoofSqFt} sq ft @ $${bestRate} + Sides ${sideSqFt} sq ft @ $${g70Rate}`,
+          qtyText: `${totalGlazingSqFt} sq ft`,
+          unitText: fmtMoney(bestOptTotal),
+          total: bestOptTotal
+        });
+      }
+    }
+
+    const allOptionalItems = [
+      ...optionalRoomOptions,
+      ...optionalAccessories.map((acc) => ({
+        category: acc.category,
+        name: acc.name,
+        subtitle: `${acc.category} • Optional Add-On`,
+        qtyText: `${acc.qty} × ${fmtMoney(acc.price)}`,
+        unitText: fmtMoney(acc.price),
+        qty: acc.qty,
+        price: acc.price,
+        total: acc.total
+      }))
+    ];
+    const allOptionalTotal = allOptionalItems.reduce((sum, it) => sum + (Number(it.total) || 0), 0);
+
     // 8. Discount, Freight, ESC, Tax
     let discountAmount = 0;
     let discountLabel = "";
@@ -10005,13 +10134,18 @@ window.PDFGenerator = (function () {
       gables,
       gableLeft: state.gableLeft,
       gableRight: state.gableRight,
+      gableOptional: isGableOptional,
       includeClearspan: state.includeClearspan,
+      clearspanOptional: isClearspanOptional,
       finishOption: state.finishOption,
+      finishOptional: !!state.finishOptional,
       finishLabel,
       finishFormulaText,
       glazingLines,
       selectedAccessories,
       optionalAccessories,
+      optionalRoomOptions,
+      allOptionalItems,
       customItems: state.customItems,
       notes: (document.getElementById("input-notes") && document.getElementById("input-notes").value) || "",
       specs,
@@ -10020,6 +10154,7 @@ window.PDFGenerator = (function () {
         addBaysCost,
         roomBaseCost,
         gablesCost,
+        gablesFullCost,
         collarTiesCost,
         clearspanAvailableCost,
         clearspanCost,
@@ -10029,6 +10164,7 @@ window.PDFGenerator = (function () {
         glazingTotal,
         accessoriesTotal,
         optionalAccessoriesTotal,
+        allOptionalTotal,
         customItemsTotal,
         discountAmount,
         discountLabel,
@@ -10746,19 +10882,26 @@ window.PDFGenerator = (function () {
     } else if (modelData.frameType === "Geneva") {
       if (modelData.clearspanOrCollarTie > 0) {
         const checkedAttr = state.includeClearspan ? "checked" : "";
+        const optChecked = state.clearspanOptional && !state.includeClearspan;
         container.innerHTML = `
-          <div class="structural-box optional-upgrade">
+          <div class="structural-box optional-upgrade" style="${optChecked ? "background: #fdf8ef; border-color: #ecc98e;" : ""}">
             <div class="structural-info">
               <label class="checkbox-label" style="font-size: 14px; color: var(--primary);">
                 <input type="checkbox" id="chk-include-clearspan" ${checkedAttr} />
                 <span>Include Clearspan Structural Option (Geneva Upgrade)</span>
               </label>
               <p style="margin-top: 4px; margin-left: 23px;">
-                3-Bay (${fmtMoney(modelData.clearspanOrCollarTie)}) + ${addBays} Add. Bay${addBays === 1 ? "" : "s"} × ${fmtMoney(modelData.clearspanAddBay)} = <strong>${fmtMoney(pricing.clearspanAvailableCost)}</strong>
+                3-Bay (${fmtMoney(modelData.clearspanOrCollarTie)}) + ${addBays} Add. Bay${addBays === 1 ? "" : "s"} × ${fmtMoney(modelData.clearspanAddBay)} = <strong>${fmtMoney(pricing.clearspanAvailableCost)}</strong>${optChecked ? ' <strong style="color:#8f4f10;">(Quoted as Optional — not in total)</strong>' : ""}
               </p>
             </div>
-            <div class="structural-price-tag">
-              ${state.includeClearspan ? `+${fmtMoney(pricing.clearspanCost)}` : `+${fmtMoney(pricing.clearspanAvailableCost)} (Opt)`}
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <label class="acc-opt-toggle ${optChecked ? "active" : ""}" title="Show Clearspan as an Optional add-on (price if added, not in room total)">
+                <input type="checkbox" id="chk-clearspan-optional" ${optChecked ? "checked" : ""} />
+                <span>Optional</span>
+              </label>
+              <div class="structural-price-tag">
+                ${state.includeClearspan ? `+${fmtMoney(pricing.clearspanCost)}` : optChecked ? `+${fmtMoney(pricing.clearspanAvailableCost)} Opt` : `+${fmtMoney(pricing.clearspanAvailableCost)}`}
+              </div>
             </div>
           </div>
         `;
@@ -10766,6 +10909,15 @@ window.PDFGenerator = (function () {
         if (chk) {
           chk.addEventListener("change", (e) => {
             state.includeClearspan = e.target.checked;
+            if (state.includeClearspan) state.clearspanOptional = false;
+            updateSummariesOnly();
+          });
+        }
+        const chkOpt = document.getElementById("chk-clearspan-optional");
+        if (chkOpt) {
+          chkOpt.addEventListener("change", (e) => {
+            state.clearspanOptional = e.target.checked;
+            if (state.clearspanOptional) state.includeClearspan = false;
             updateSummariesOnly();
           });
         }
@@ -10813,13 +10965,14 @@ window.PDFGenerator = (function () {
       const isMill = finishOption === "mill";
       const isBronze = finishOption === "bronze";
       const isWhite = finishOption === "white";
+      const isOpt = !isMill && !!state.finishOptional;
       const upgPriceStr = fmtMoney(pricing.finishAvailableUpgradeCost);
 
       container.innerHTML = `
-        <div class="structural-box optional-upgrade" style="margin-top: 12px; flex-wrap: wrap;">
+        <div class="structural-box optional-upgrade" style="margin-top: 12px; flex-wrap: wrap; ${isOpt ? "background: #fdf8ef; border-color: #ecc98e;" : ""}">
           <div class="structural-info" style="flex: 1;">
-            <h4>Frame Finish Selection (Geneva — Mill Included, Paint Upgrade +${upgPriceStr})</h4>
-            <div style="display: flex; align-items: center; gap: 20px; margin-top: 8px; flex-wrap: wrap;">
+            <h4>Frame Finish Selection (Geneva — Mill Included, Paint Upgrade +${upgPriceStr})${isOpt ? ' <span style="color:#8f4f10; font-weight:800;">• Paint Quoted as Optional</span>' : ""}</h4>
+            <div style="display: flex; align-items: center; gap: 18px; margin-top: 8px; flex-wrap: wrap;">
               <label class="checkbox-label">
                 <input type="checkbox" data-finish-chk="mill" ${isMill ? "checked" : ""} />
                 <span>Mill Finish ($0 Included)</span>
@@ -10832,9 +10985,13 @@ window.PDFGenerator = (function () {
                 <input type="checkbox" data-finish-chk="white" ${isWhite ? "checked" : ""} />
                 <span>White Paint (+${upgPriceStr})</span>
               </label>
+              <label class="acc-opt-toggle ${isOpt ? "active" : ""}" title="Quote painted finish (Bronze or White) as an Optional add-on while keeping Mill in the base total">
+                <input type="checkbox" id="chk-finish-optional" ${isOpt ? "checked" : ""} />
+                <span>Optional</span>
+              </label>
             </div>
           </div>
-          <div class="structural-price-tag">${isMill ? "$0 Included" : `+${fmtMoney(pricing.finishCost)}`}</div>
+          <div class="structural-price-tag">${isMill ? "$0 Included" : isOpt ? `+${upgPriceStr} Opt` : `+${fmtMoney(pricing.finishCost)}`}</div>
         </div>
       `;
     }
@@ -10844,10 +11001,12 @@ window.PDFGenerator = (function () {
         const val = e.currentTarget.getAttribute("data-finish-chk");
         if (e.currentTarget.checked) {
           state.finishOption = val;
+          if (val === "mill") state.finishOptional = false;
         } else {
           // If unchecking an upgrade on Geneva, revert to Mill; on Sierra, toggle to the other included paint
           if (modelData.frameType === "Geneva") {
             state.finishOption = "mill";
+            state.finishOptional = false;
           } else {
             state.finishOption = val === "bronze" ? "white" : "bronze";
           }
@@ -10855,6 +11014,17 @@ window.PDFGenerator = (function () {
         updateSummariesOnly();
       });
     });
+
+    const chkFinOpt = document.getElementById("chk-finish-optional");
+    if (chkFinOpt) {
+      chkFinOpt.addEventListener("change", (e) => {
+        state.finishOptional = e.target.checked;
+        if (state.finishOptional && state.finishOption === "mill") {
+          state.finishOption = "bronze";
+        }
+        updateSummariesOnly();
+      });
+    }
   }
 
   // Render Glazing Upgrade Section
@@ -11012,9 +11182,87 @@ window.PDFGenerator = (function () {
           return;
         }
         presets[idx].apply();
+        if (presets[idx].id === "preset_good_all") state.glazingClearInsOptional = false;
+        if (presets[idx].id === "preset_g70_all") state.glazingSierraG70Optional = false;
+        if (presets[idx].id === "preset_5527_roof_g70_sides") state.glazingSierra5527Optional = false;
         updateSummariesOnly();
       });
     });
+
+    // Optional Glazing Toggles (Geneva: Clear Insulated | Sierra: Low-E)
+    const optBar = document.getElementById("glazing-optional-bar");
+    if (optBar) {
+      if (isGeneva) {
+        const optOn = !!state.glazingClearInsOptional;
+        optBar.innerHTML = `
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: 7px; border: 1px solid ${optOn ? "#ecc98e" : "var(--border)"}; background: ${optOn ? "#fdf8ef" : "var(--bg-subtle)"};">
+            <span style="font-size: 12px; color: var(--text-main);">
+              <strong>Quote Glazing as Optional Add-On:</strong> Show <strong>Clear Insulated Tempered Glass</strong> (+${fmtMoney(goodAllCost)}) as optional without adding to room total.
+            </span>
+            <label class="acc-opt-toggle ${optOn ? "active" : ""}">
+              <input type="checkbox" id="chk-glazing-clear-ins-optional" ${optOn ? "checked" : ""} />
+              <span>Optional (+${fmtMoney(goodAllCost)})</span>
+            </label>
+          </div>
+        `;
+        const chk = document.getElementById("chk-glazing-clear-ins-optional");
+        if (chk) {
+          chk.addEventListener("change", (e) => {
+            state.glazingClearInsOptional = e.target.checked;
+            if (state.glazingClearInsOptional) {
+              state.glazingRoof = "standard";
+              state.glazingWall = "standard";
+              state.glazingGable = "standard";
+            }
+            updateSummariesOnly();
+          });
+        }
+      } else {
+        const g70On = !!state.glazingSierraG70Optional;
+        const bestOn = !!state.glazingSierra5527Optional;
+        optBar.innerHTML = `
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border-radius: 7px; border: 1px solid ${g70On || bestOn ? "#ecc98e" : "var(--border)"}; background: ${g70On || bestOn ? "#fdf8ef" : "var(--bg-subtle)"};">
+            <span style="font-size: 12px; color: var(--text-main);">
+              <strong>Quote Low-E as Optional Add-On (Sierra):</strong> List price if added without adding to room total.
+            </span>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <label class="acc-opt-toggle ${g70On ? "active" : ""}">
+                <input type="checkbox" id="chk-sierra-g70-optional" ${g70On ? "checked" : ""} />
+                <span>Optional Low-E "G70" (+${fmtMoney(g70AllTotal)})</span>
+              </label>
+              <label class="acc-opt-toggle ${bestOn ? "active" : ""}">
+                <input type="checkbox" id="chk-sierra-5527-optional" ${bestOn ? "checked" : ""} />
+                <span>Optional "55/27" Roof + "G70" (+${fmtMoney(bestRoofG70SidesTotal)})</span>
+              </label>
+            </div>
+          </div>
+        `;
+        const chkG70 = document.getElementById("chk-sierra-g70-optional");
+        if (chkG70) {
+          chkG70.addEventListener("change", (e) => {
+            state.glazingSierraG70Optional = e.target.checked;
+            if (state.glazingSierraG70Optional && isAllG70) {
+              state.glazingRoof = "standard";
+              state.glazingWall = "standard";
+              state.glazingGable = "standard";
+            }
+            updateSummariesOnly();
+          });
+        }
+        const chkBest = document.getElementById("chk-sierra-5527-optional");
+        if (chkBest) {
+          chkBest.addEventListener("change", (e) => {
+            state.glazingSierra5527Optional = e.target.checked;
+            if (state.glazingSierra5527Optional && isBestRoofG70Sides) {
+              state.glazingRoof = "standard";
+              state.glazingWall = "standard";
+              state.glazingGable = "standard";
+            }
+            updateSummariesOnly();
+          });
+        }
+      }
+    }
 
     // Zone labels & selects
     document.getElementById("lbl-roof-sqft").textContent = specs.totalRoofSqFt;
@@ -11308,12 +11556,15 @@ window.PDFGenerator = (function () {
       gables,
       gableLeft,
       gableRight,
+      gableOptional,
       includeClearspan,
+      clearspanOptional,
       pricing,
       specs,
       glazingLines,
       selectedAccessories,
       optionalAccessories,
+      allOptionalItems,
       customItems,
       notes
     } = quoteState;
@@ -11512,9 +11763,9 @@ window.PDFGenerator = (function () {
             <tr>
               <td>
                 <div class="item-main">Gable Ends (Priced Individually)</div>
-                <div class="item-sub">${gableText}</div>
+                <div class="item-sub">${quoteState.gableOptional && gables > 0 ? "Quoted as Optional Add-On below (not in base total)" : gableText}</div>
               </td>
-              <td>${gables} Gable${gables === 1 ? "" : "s"} @ ${fmtMoney(modelData.gableEndPrice)}/gable</td>
+              <td>${quoteState.gableOptional && gables > 0 ? "Optional" : `${gables} Gable${gables === 1 ? "" : "s"} @ ${fmtMoney(modelData.gableEndPrice)}/gable`}</td>
               <td class="num"><strong>${fmtMoney(pricing.gablesCost)}</strong></td>
             </tr>
             ${structuralRowHTML}
@@ -11580,31 +11831,31 @@ window.PDFGenerator = (function () {
       </div>
 
       ${
-        Array.isArray(optionalAccessories) && optionalAccessories.length > 0
+        Array.isArray(allOptionalItems) && allOptionalItems.length > 0
           ? `
       <div class="quote-box" style="margin-bottom: 20px; border-color: #ecc98e;">
         <div class="quote-box-title" style="background: #fdf4e7; color: #8f4f10; border-bottom-color: #f0cfa4;">
-          Optional Accessories &amp; Add-Ons (Not Included in Total — Price in USD If Added to Room)
+          Optional Room Options &amp; Accessories (Not Included in Total — Price in USD If Added to Room)
         </div>
         <table class="breakdown-table">
           <thead>
             <tr>
               <th>Optional Item</th>
-              <th>Quantity / Unit Price (USD)</th>
+              <th>Quantity / Details</th>
               <th class="num">Price If Added (USD)</th>
             </tr>
           </thead>
           <tbody>
-            ${optionalAccessories
+            ${allOptionalItems
               .map(
-                (acc) => `
+                (opt) => `
               <tr style="background: #fffcf7;">
                 <td>
-                  <div class="item-main" style="color: #8f4f10;">${acc.name}</div>
-                  <div class="item-sub">${acc.category} • Optional Add-On</div>
+                  <div class="item-main" style="color: #8f4f10;">${opt.name}</div>
+                  <div class="item-sub">${opt.subtitle || opt.category}</div>
                 </td>
-                <td>${acc.qty} @ ${fmtMoney(acc.price)}</td>
-                <td class="num" style="color: #8f4f10;"><strong>+${fmtMoney(acc.total)}</strong></td>
+                <td>${opt.qtyText || "Optional"}</td>
+                <td class="num" style="color: #8f4f10;"><strong>+${fmtMoney(opt.total)}</strong></td>
               </tr>
             `
               )
@@ -11613,7 +11864,7 @@ window.PDFGenerator = (function () {
               <td colspan="2" style="font-size: 12px; color: #8f4f10; font-weight: 700;">
                 Combined Optional Add-Ons (Not included in Total Quote Price above)
               </td>
-              <td class="num" style="font-size: 13.5px; color: #8f4f10;"><strong>+${fmtMoney(pricing.optionalAccessoriesTotal || 0)}</strong></td>
+              <td class="num" style="font-size: 13.5px; color: #8f4f10;"><strong>+${fmtMoney(pricing.allOptionalTotal || 0)} USD</strong></td>
             </tr>
           </tbody>
         </table>
@@ -11668,7 +11919,8 @@ window.PDFGenerator = (function () {
       specs,
       glazingLines,
       selectedAccessories,
-      optionalAccessories
+      optionalAccessories,
+      allOptionalItems
     } = quoteState;
 
     // Update form helper badges with live pricing for fast internal quoting
@@ -11681,9 +11933,15 @@ window.PDFGenerator = (function () {
     const selectedGableSides = [];
     if (state.gableLeft) selectedGableSides.push("Left");
     if (state.gableRight) selectedGableSides.push("Right");
+    const chkGableOpt = document.getElementById("chk-gable-optional");
+    const lblGableOpt = document.getElementById("lbl-gable-opt");
+    if (chkGableOpt) chkGableOpt.checked = !!quoteState.gableOptional;
+    if (lblGableOpt) lblGableOpt.classList.toggle("active", !!quoteState.gableOptional);
     document.getElementById("display-gable-rate").textContent =
       gables > 0
-        ? `${gables} Gable${gables === 1 ? "" : "s"} (${selectedGableSides.join(" & ")}) × ${fmtMoney(modelData.gableEndPrice)} = ${fmtMoney(pricing.gablesCost)}`
+        ? quoteState.gableOptional
+          ? `${gables} Gable${gables === 1 ? "" : "s"} (${selectedGableSides.join(" & ")}) — Optional: +${fmtMoney(pricing.gablesFullCost)} (not in total)`
+          : `${gables} Gable${gables === 1 ? "" : "s"} (${selectedGableSides.join(" & ")}) × ${fmtMoney(modelData.gableEndPrice)} = ${fmtMoney(pricing.gablesCost)}`
         : `${fmtMoney(modelData.gableEndPrice)} / gable (0 selected)`;
 
     document.getElementById("model-quick-tags").innerHTML = `
@@ -11789,10 +12047,10 @@ window.PDFGenerator = (function () {
     rows.push(`
       <tr>
         <td>
-          <div class="item-main">Gable Ends${sideLabel}</div>
-          <div class="item-sub">Priced individually per gable end</div>
+          <div class="item-main">Gable Ends${quoteState.gableOptional && gables > 0 ? " (Optional — See Below)" : sideLabel}</div>
+          <div class="item-sub">${quoteState.gableOptional && gables > 0 ? "Quoted as optional add-on below (not in total)" : "Priced individually per gable end"}</div>
         </td>
-        <td>${gables} × ${fmtMoney(modelData.gableEndPrice)}</td>
+        <td>${quoteState.gableOptional && gables > 0 ? "Optional" : `${gables} × ${fmtMoney(modelData.gableEndPrice)}`}</td>
         <td class="num"><strong>${fmtMoney(pricing.gablesCost)}</strong></td>
       </tr>
     `);
@@ -11947,23 +12205,23 @@ window.PDFGenerator = (function () {
       </tr>
     `);
 
-    if (Array.isArray(optionalAccessories) && optionalAccessories.length > 0) {
+    if (Array.isArray(allOptionalItems) && allOptionalItems.length > 0) {
       rows.push(`
         <tr style="background: #fdf4e7;">
           <td colspan="3" style="font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.03em; color: #8f4f10; padding: 7px 16px;">
-            Optional Add-Ons (Not in Total — Price If Added to Room)
+            Optional Room Options &amp; Add-Ons (Not in Total — Price If Added)
           </td>
         </tr>
       `);
-      optionalAccessories.forEach((acc) => {
+      allOptionalItems.forEach((opt) => {
         rows.push(`
           <tr style="background: #fffcf7;">
             <td>
-              <div class="item-main" style="color: #8f4f10;">${acc.name}</div>
-              <div class="item-sub">${acc.category} • Optional</div>
+              <div class="item-main" style="color: #8f4f10;">${opt.name}</div>
+              <div class="item-sub">${opt.subtitle || opt.category}</div>
             </td>
-            <td>${acc.qty} × ${fmtMoney(acc.price)}</td>
-            <td class="num" style="color: #8f4f10;"><strong>+${fmtMoney(acc.total)}</strong></td>
+            <td>${opt.qtyText || "Optional"}</td>
+            <td class="num" style="color: #8f4f10;"><strong>+${fmtMoney(opt.total)}</strong></td>
           </tr>
         `);
       });
@@ -12190,6 +12448,8 @@ window.PDFGenerator = (function () {
 
       document.getElementById("chk-gable-left").checked = !!state.gableLeft;
       document.getElementById("chk-gable-right").checked = !!state.gableRight;
+      const gOptEl = document.getElementById("chk-gable-optional");
+      if (gOptEl) gOptEl.checked = !!state.gableOptional;
 
       renderCustomItemsList();
       updateUI();
@@ -12278,8 +12538,8 @@ window.PDFGenerator = (function () {
     const accessoriesSummary = (qs.selectedAccessories || [])
       .map((a) => `${a.name} (x${a.qty})`)
       .join("; ");
-    const optionalAccessoriesSummary = (qs.optionalAccessories || [])
-      .map((a) => `${a.name} (x${a.qty}: +${fmtMoney(a.total)})`)
+    const optionalAccessoriesSummary = (qs.allOptionalItems || qs.optionalAccessories || [])
+      .map((a) => `${a.name} (+${fmtMoney(a.total)})`)
       .join("; ");
     const depAmt = Math.round(qs.pricing.grandTotal * 0.35);
 
@@ -12409,6 +12669,11 @@ window.PDFGenerator = (function () {
             state.glazingRoof = "standard";
             state.glazingWall = "standard";
             state.glazingGable = "standard";
+            state.glazingClearInsOptional = false;
+            state.glazingSierraG70Optional = false;
+            state.glazingSierra5527Optional = false;
+            state.clearspanOptional = false;
+            state.finishOptional = false;
           }
           state[stateKey] = nextVal;
           syncPillGroup(groupId, state[stateKey]);
@@ -12436,19 +12701,34 @@ window.PDFGenerator = (function () {
       updateSummariesOnly();
     });
 
-    // Left / Right Gable checkboxes
+    // Left / Right Gable checkboxes + Optional toggle
     const chkLeft = document.getElementById("chk-gable-left");
     const chkRight = document.getElementById("chk-gable-right");
+    const chkGableOptional = document.getElementById("chk-gable-optional");
 
     function onGableSideCheckboxChange() {
       state.gableLeft = chkLeft.checked;
       state.gableRight = chkRight.checked;
       state.gables = (state.gableLeft ? 1 : 0) + (state.gableRight ? 1 : 0);
+      if (state.gables === 0) state.gableOptional = false;
       updateSummariesOnly();
     }
 
     chkLeft.addEventListener("change", onGableSideCheckboxChange);
     chkRight.addEventListener("change", onGableSideCheckboxChange);
+    if (chkGableOptional) {
+      chkGableOptional.addEventListener("change", (e) => {
+        state.gableOptional = e.target.checked;
+        if (state.gableOptional && state.gables === 0) {
+          state.gableLeft = true;
+          state.gableRight = true;
+          state.gables = 2;
+          chkLeft.checked = true;
+          chkRight.checked = true;
+        }
+        updateSummariesOnly();
+      });
+    }
 
     // Glazing Zone Dropdowns
     document.getElementById("select-glazing-roof").addEventListener("change", (e) => {
@@ -12551,12 +12831,18 @@ window.PDFGenerator = (function () {
       state.gables = 0;
       state.gableLeft = false;
       state.gableRight = false;
+      state.gableOptional = false;
       state.includeClearspan = false;
+      state.clearspanOptional = false;
+      state.finishOptional = false;
       state.glazingPerZone = false;
       state.glazingWholeRoom = "standard";
       state.glazingRoof = "standard";
       state.glazingWall = "standard";
       state.glazingGable = "standard";
+      state.glazingClearInsOptional = false;
+      state.glazingSierraG70Optional = false;
+      state.glazingSierra5527Optional = false;
       state.accessoryQtys = {};
       state.optionalAccessories = {};
       state.ridgeVentId = "NONE";
@@ -14151,21 +14437,25 @@ window.PDFGenerator = (function () {
       }
 
       // 7. Crisp Dynamic 3D Dimension Lines & Floating Labels
-      // Projection/Width follows the closest gable side; Ridge/Peak Height follows the furthest side.
+      // Use exact listed model dimensions (matching spec table) & move dynamically as you orbit.
+      const exactLengthLabel = (quoteState.specs && quoteState.specs.lengthOnly) || fmtFeetIn(L);
+      const exactProjLabel = (modelData && modelData.projection) || fmtFeetIn(span);
+      const exactRidgeLabel = (modelData && modelData.ridgeHeight) || fmtFeetIn(ridgeHeight);
+
       const dimLengthGrp = new THREE.Group();
       addBar(dimLengthGrp, [0, 0.2, 0], [L, 0.2, 0], dimMat, 0.13);
-      dimLengthGrp.add(makeLabelSprite("Length", fmtFeetIn(L), [L / 2, 0.3, 0]));
+      dimLengthGrp.add(makeLabelSprite("Length", exactLengthLabel, [L / 2, 0.3, 0]));
       dimLengthGrp.position.z = span + 1.6;
       g.add(dimLengthGrp);
 
       const dimProjGrp = new THREE.Group();
       addBar(dimProjGrp, [0, 0.2, 0], [0, 0.2, span], dimMat, 0.13);
-      dimProjGrp.add(makeLabelSprite(free ? "Width" : "Projection", fmtFeetIn(span), [0, 0.3, span / 2]));
+      dimProjGrp.add(makeLabelSprite(free ? "Width" : "Projection", exactProjLabel, [0, 0.3, span / 2]));
       g.add(dimProjGrp);
 
       const dimRidgeGrp = new THREE.Group();
       addBar(dimRidgeGrp, [0, 0, rz], [0, ridgeHeight, rz], dimMat, 0.13);
-      dimRidgeGrp.add(makeLabelSprite(free ? "Peak Ht" : "Ridge Ht", fmtFeetIn(ridgeHeight), [0, ridgeHeight + 0.65, rz]));
+      dimRidgeGrp.add(makeLabelSprite(free ? "Peak Ht" : "Ridge Ht", exactRidgeLabel, [0, ridgeHeight + 0.65, rz]));
       g.add(dimRidgeGrp);
 
       dynamicDims = { L, span, free, dimLengthGrp, dimProjGrp, dimRidgeGrp };
