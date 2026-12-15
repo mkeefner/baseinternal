@@ -1336,6 +1336,10 @@ select option:disabled {
                         <input type="checkbox" id="chk-gable-right" />
                         <span>Right Gable</span>
                       </label>
+                      <label class="checkbox-label" id="lbl-gable-attached" style="display: none;">
+                        <input type="checkbox" id="chk-gable-attached" />
+                        <span>Gable Attached</span>
+                      </label>
                       <label class="acc-opt-toggle" id="lbl-gable-opt" title="Show Gable Ends as an Optional add-on (price if added, not in room total)">
                         <input type="checkbox" id="chk-gable-optional" />
                         <span>Optional</span>
@@ -9301,6 +9305,9 @@ window.PDFGenerator = (function () {
     } else if (gables === 2) {
       gableSideNote = "2 Individual Gable Ends (Left & Right)";
     }
+    if (quoteState.gableAttached) {
+      gableSideNote += " • Gable Attached";
+    }
     lineItems.push({
       title: "Gable Ends",
       subtitle: gableSideNote,
@@ -9611,6 +9618,7 @@ window.PDFGenerator = (function () {
     gables: 0,
     gableLeft: false,
     gableRight: false,
+    gableAttached: false,
     gableOptional: false,
     includeClearspan: false,
     clearspanOptional: false,
@@ -9743,6 +9751,10 @@ window.PDFGenerator = (function () {
     const roomBaseCost = base3BayCost + addBaysCost;
 
     // 2. Gable Ends (priced individually: 1 gable = 1x, 2 gables = 2x; can be marked Optional)
+    if (modelData.frameDesign !== "Evenspan") {
+      state.gableAttached = false;
+    }
+    const isGableAttached = modelData.frameDesign === "Evenspan" && !!state.gableAttached;
     const gablesFullCost = gables * modelData.gableEndPrice;
     const isGableOptional = !!(state.gableOptional && gables > 0);
     const gablesCost = isGableOptional ? 0 : gablesFullCost;
@@ -10310,6 +10322,7 @@ window.PDFGenerator = (function () {
       gables,
       gableLeft: state.gableLeft,
       gableRight: state.gableRight,
+      gableAttached: isGableAttached,
       gableOptional: isGableOptional,
       includeClearspan: state.includeClearspan,
       clearspanOptional: isClearspanOptional,
@@ -12008,7 +12021,7 @@ window.PDFGenerator = (function () {
             <div class="kv-row"><span>Eave &amp; Wall Style:</span><span>${modelData.eaveType} • ${modelData.wallType}</span></div>
             <div class="kv-row"><span>Frame Finish:</span><span>${quoteState.finishLabel}</span></div>
             <div class="kv-row"><span>Overall Room Length (Bays):</span><span>${bayLengthText}</span></div>
-            <div class="kv-row"><span>Gable Ends:</span><span>${gableText}</span></div>
+            <div class="kv-row"><span>Gable Ends:</span><span>${gableText}${quoteState.gableAttached ? " • Gable Attached" : ""}</span></div>
           </div>
           <div>
             <div class="kv-row"><span>Projection (Width):</span><span>${modelData.projection}</span></div>
@@ -12208,16 +12221,23 @@ window.PDFGenerator = (function () {
     const selectedGableSides = [];
     if (state.gableLeft) selectedGableSides.push("Left");
     if (state.gableRight) selectedGableSides.push("Right");
+    const lblGableAttached = document.getElementById("lbl-gable-attached");
+    const chkGableAttached = document.getElementById("chk-gable-attached");
+    if (lblGableAttached) {
+      lblGableAttached.style.display = modelData.frameDesign === "Evenspan" ? "inline-flex" : "none";
+    }
+    if (chkGableAttached) chkGableAttached.checked = !!quoteState.gableAttached;
     const chkGableOpt = document.getElementById("chk-gable-optional");
     const lblGableOpt = document.getElementById("lbl-gable-opt");
     if (chkGableOpt) chkGableOpt.checked = !!quoteState.gableOptional;
     if (lblGableOpt) lblGableOpt.classList.toggle("active", !!quoteState.gableOptional);
+    const attachedSuffix = quoteState.gableAttached ? " • Gable Attached" : "";
     document.getElementById("display-gable-rate").textContent =
       gables > 0
         ? quoteState.gableOptional
-          ? `${gables} Gable${gables === 1 ? "" : "s"} (${selectedGableSides.join(" & ")}) — Optional: +${fmtMoney(pricing.gablesFullCost)} (not in total)`
-          : `${gables} Gable${gables === 1 ? "" : "s"} (${selectedGableSides.join(" & ")}) × ${fmtMoney(modelData.gableEndPrice)} = ${fmtMoney(pricing.gablesCost)}`
-        : `${fmtMoney(modelData.gableEndPrice)} / gable (0 selected)`;
+          ? `${gables} Gable${gables === 1 ? "" : "s"} (${selectedGableSides.join(" & ")}) — Optional: +${fmtMoney(pricing.gablesFullCost)} (not in total)${attachedSuffix}`
+          : `${gables} Gable${gables === 1 ? "" : "s"} (${selectedGableSides.join(" & ")}) × ${fmtMoney(modelData.gableEndPrice)} = ${fmtMoney(pricing.gablesCost)}${attachedSuffix}`
+        : `${fmtMoney(modelData.gableEndPrice)} / gable (0 selected)${attachedSuffix}`;
 
     document.getElementById("model-quick-tags").innerHTML = `
       <div style="width: 100%; background: #ffffff; border: 1px solid #c3d5ec; border-radius: 7px; padding: 10px 12px; margin-top: 4px; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px;">
@@ -12322,7 +12342,7 @@ window.PDFGenerator = (function () {
     rows.push(`
       <tr>
         <td>
-          <div class="item-main">Gable Ends${quoteState.gableOptional && gables > 0 ? " (Optional — See Below)" : sideLabel}</div>
+          <div class="item-main">Gable Ends${quoteState.gableOptional && gables > 0 ? " (Optional — See Below)" : sideLabel}${quoteState.gableAttached ? " • Gable Attached" : ""}</div>
           <div class="item-sub">${quoteState.gableOptional && gables > 0 ? "Quoted as optional add-on below (not in total)" : "Priced individually per gable end"}</div>
         </td>
         <td>${quoteState.gableOptional && gables > 0 ? "Optional" : `${gables} × ${fmtMoney(modelData.gableEndPrice)}`}</td>
@@ -12798,6 +12818,8 @@ window.PDFGenerator = (function () {
 
       document.getElementById("chk-gable-left").checked = !!state.gableLeft;
       document.getElementById("chk-gable-right").checked = !!state.gableRight;
+      const gAttEl = document.getElementById("chk-gable-attached");
+      if (gAttEl) gAttEl.checked = !!state.gableAttached;
       const gOptEl = document.getElementById("chk-gable-optional");
       if (gOptEl) gOptEl.checked = !!state.gableOptional;
 
@@ -12883,7 +12905,9 @@ window.PDFGenerator = (function () {
     const gSides = [];
     if (qs.gableLeft) gSides.push("Left");
     if (qs.gableRight) gSides.push("Right");
-    const gableSidesText = qs.gables > 0 ? `${qs.gables} (${gSides.join(" & ")})` : "0";
+    const gableSidesText =
+      (qs.gables > 0 ? `${qs.gables} (${gSides.join(" & ")})` : "0") +
+      (qs.gableAttached ? " • Gable Attached" : "");
     const glazingSummary = (qs.glazingLines || []).map((g) => g.title).join("; ");
     const accessoriesSummary = (qs.selectedAccessories || [])
       .map((a) => `${a.name} (x${a.qty})`)
@@ -13080,9 +13104,10 @@ window.PDFGenerator = (function () {
       updateSummariesOnly();
     });
 
-    // Left / Right Gable checkboxes + Optional toggle
+    // Left / Right Gable checkboxes + Gable Attached (Evenspan) + Optional toggle
     const chkLeft = document.getElementById("chk-gable-left");
     const chkRight = document.getElementById("chk-gable-right");
+    const chkGableAttached = document.getElementById("chk-gable-attached");
     const chkGableOptional = document.getElementById("chk-gable-optional");
 
     function onGableSideCheckboxChange() {
@@ -13095,6 +13120,12 @@ window.PDFGenerator = (function () {
 
     chkLeft.addEventListener("change", onGableSideCheckboxChange);
     chkRight.addEventListener("change", onGableSideCheckboxChange);
+    if (chkGableAttached) {
+      chkGableAttached.addEventListener("change", (e) => {
+        state.gableAttached = e.target.checked;
+        updateSummariesOnly();
+      });
+    }
     if (chkGableOptional) {
       chkGableOptional.addEventListener("change", (e) => {
         state.gableOptional = e.target.checked;
@@ -13212,6 +13243,7 @@ window.PDFGenerator = (function () {
       state.gables = 0;
       state.gableLeft = false;
       state.gableRight = false;
+      state.gableAttached = false;
       state.gableOptional = false;
       state.includeClearspan = false;
       state.clearspanOptional = false;
