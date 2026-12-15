@@ -1729,6 +1729,8 @@ select option:disabled {
           <h2>Internal Pricing History (Saved Quotes)</h2>
           <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
             <input type="text" id="saved-quotes-search" class="form-control" style="max-width: 260px; padding: 5px 10px; font-size: 12.5px;" placeholder="Search Quote #, Customer, Model, Zip..." />
+            <input type="file" id="input-import-saved-csv" accept=".csv" style="display: none;" />
+            <button type="button" class="btn btn-outline btn-sm" id="btn-import-saved-csv">Upload Quote CSV</button>
             <button type="button" class="btn btn-primary btn-sm" id="btn-export-saved-csv">Export History CSV</button>
             <button type="button" class="btn btn-outline btn-sm" id="btn-clear-saved" style="color: var(--danger); border-color: #fecaca;">Clear All Saved</button>
           </div>
@@ -13532,6 +13534,251 @@ window.PDFGenerator = (function () {
 
     const savedSearchInput = document.getElementById("saved-quotes-search");
     if (savedSearchInput) savedSearchInput.addEventListener("input", renderSavedQuotes);
+
+    const btnImportSavedCsv = document.getElementById("btn-import-saved-csv");
+    const inputImportSavedCsv = document.getElementById("input-import-saved-csv");
+    if (btnImportSavedCsv && inputImportSavedCsv) {
+      btnImportSavedCsv.addEventListener("click", () => {
+        inputImportSavedCsv.click();
+      });
+
+      inputImportSavedCsv.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          try {
+            const rows = parseCSVText(String(reader.result || ""));
+            if (!rows || rows.length < 2) {
+              showToast("CSV file is empty or missing data rows.");
+              return;
+            }
+            const rawHeaders = rows[0].map((h) => String(h || "").trim());
+            const normKey = (s) => String(s || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+            const headerMap = {};
+            rawHeaders.forEach((h, idx) => {
+              headerMap[normKey(h)] = idx;
+            });
+            const pick = (row, keys) => {
+              for (let i = 0; i < keys.length; i++) {
+                const idx = headerMap[normKey(keys[i])];
+                if (idx !== undefined && row[idx] !== undefined && String(row[idx]).trim() !== "") {
+                  return String(row[idx]).trim();
+                }
+              }
+              return "";
+            };
+            const parseMoneyNum = (val) => {
+              if (!val) return 0;
+              const cleaned = String(val).replace(/[^0-9.-]/g, "");
+              const n = Number(cleaned);
+              return isNaN(n) ? 0 : n;
+            };
+
+            const existing = getSavedQuotes();
+            const existingKeys = new Set(
+              existing.map((q) => `${q.quoteNumber || ""}|${q.date || ""}|${q.model || ""}|${Number(q.grandTotal) || 0}`)
+            );
+
+            let addedCount = 0;
+            let skippedCount = 0;
+            const importedItems = [];
+
+            for (let r = 1; r < rows.length; r++) {
+              const row = rows[r];
+              if (!row || row.every((cell) => !String(cell || "").trim())) continue;
+
+              const quoteNumber = pick(row, ["Quote_Number", "Quote #", "QuoteNumber", "Quote"]) || `IMP-${Date.now().toString().slice(-5)}-${r}`;
+              const quoteDate = pick(row, ["Quote_Date", "Date", "Timestamp"]).slice(0, 10) || new Date().toISOString().slice(0, 10);
+              const savedAt = pick(row, ["Saved_At", "Timestamp"]) || new Date().toISOString();
+              const custName = pick(row, ["Customer_Name", "Customer", "Name"]);
+              const custEmail = pick(row, ["Customer_Email", "Email"]);
+              const custPhone = pick(row, ["Customer_Phone", "Phone"]);
+              const custAddr = pick(row, ["Customer_Address", "Address"]);
+              const custCity = pick(row, ["Customer_City", "City"]);
+              const custState = pick(row, ["Customer_State_Prov", "Customer_State", "State_Prov", "State", "Province"]);
+              const custZip = pick(row, ["Customer_Zip_Postal", "Customer_Zip", "Zip_Postal", "Zip", "Postal"]);
+
+              let frameType = pick(row, ["Frame_Type", "Frame"]);
+              let modelCode = pick(row, ["Model", "Room_Model", "Model_Code"]);
+              let frameDesign = pick(row, ["Frame_Design", "Design", "Type"]);
+              let pitch = pick(row, ["Pitch", "Roof_Pitch"]);
+
+              // Match against catalog models so Load / Sheet / PDF works cleanly
+              const matchedModel =
+                DATA.models.find(
+                  (m) =>
+                    (!frameType || m.frameType.toLowerCase() === frameType.toLowerCase()) &&
+                    modelCode &&
+                    m.model.toLowerCase() === modelCode.toLowerCase()
+                ) ||
+                DATA.models.find((m) => modelCode && m.model.toLowerCase() === modelCode.toLowerCase()) ||
+                DATA.models[0];
+
+              if (!frameType && matchedModel) frameType = matchedModel.frameType;
+              if (!modelCode && matchedModel) modelCode = matchedModel.model;
+              if (!frameDesign && matchedModel) frameDesign = matchedModel.frameDesign;
+              if (!pitch && matchedModel) pitch = matchedModel.pitch;
+
+              const baysRaw = pick(row, ["Bays"]);
+              const bayLengthRaw = pick(row, ["Bays_Length", "Bay_Length", "Length"]);
+              let baysNum = parseInt(baysRaw, 10);
+              if (!baysNum || isNaN(baysNum)) {
+                const mBay = bayLengthRaw.match(/(\d+)\s*Bay/i);
+                baysNum = mBay ? parseInt(mBay[1], 10) : 3;
+              }
+              baysNum = Math.min(50, Math.max(3, baysNum));
+              const bayLengthText = bayLengthRaw || getBayLengthString(frameType || "Geneva", baysNum);
+
+              const gablesRaw = pick(row, ["Gables", "Gable_Ends"]);
+              let gablesNum = parseInt(gablesRaw, 10);
+              if (isNaN(gablesNum)) gablesNum = 0;
+              const hasLeft = /left/i.test(gablesRaw) || gablesNum >= 1;
+              const hasRight = /right/i.test(gablesRaw) || gablesNum >= 2;
+              const gableAttached = /attached/i.test(gablesRaw);
+              const gableSidesText = gablesRaw || String(gablesNum);
+
+              const finishLabel = pick(row, ["Finish", "Frame_Finish"]) || "";
+              const glazingSummary = pick(row, ["Glazing_Summary", "Glazing"]) || "";
+              const accessoriesSummary = pick(row, ["Accessories_Summary", "Accessories"]) || "";
+              const optionalAccessoriesSummary = pick(row, ["Optional_Accessories", "Optional_AddOns", "Options"]) || "";
+
+              const discountPct = parseMoneyNum(pick(row, ["Discount_Pct", "Discount %", "Discount_Percent"]));
+              const discountAmount = parseMoneyNum(pick(row, ["Discount_Amount", "Discount"]));
+              const freightAmount = parseMoneyNum(pick(row, ["Freight"]));
+              const escAmount = parseMoneyNum(pick(row, ["ESC"]));
+              const taxAmount = parseMoneyNum(pick(row, ["SC_Tax", "Tax"]));
+              const grandTotal = parseMoneyNum(pick(row, ["Total_Quote", "Total", "Total_Price", "Grand_Total"]));
+              const subtotalRaw = parseMoneyNum(pick(row, ["Subtotal"]));
+              const subtotal = subtotalRaw || Math.round((grandTotal - taxAmount) * 100) / 100;
+              const depositRaw = parseMoneyNum(pick(row, ["Deposit_35", "Deposit"]));
+              const depositAmount = depositRaw || Math.round(grandTotal * 0.35);
+
+              const dedupKey = `${quoteNumber}|${quoteDate}|${modelCode}|${grandTotal}`;
+              if (existingKeys.has(dedupKey)) {
+                skippedCount++;
+                continue;
+              }
+              existingKeys.add(dedupKey);
+
+              let finishOpt = frameType === "Sierra" ? "bronze" : "mill";
+              if (/white/i.test(finishLabel)) finishOpt = "white";
+              else if (/bronze/i.test(finishLabel)) finishOpt = "bronze";
+
+              const reconstructedState = {
+                frameType: matchedModel ? matchedModel.frameType : (frameType || "Geneva"),
+                frameDesign: matchedModel ? matchedModel.frameDesign : (frameDesign || "Lean To"),
+                pitch: matchedModel ? matchedModel.pitch : (pitch || "Standard"),
+                eaveFilter: matchedModel ? matchedModel.eaveType : "Curved Eave",
+                wallFilter: matchedModel ? matchedModel.wallType : "Basewall",
+                selectedModelCode: matchedModel ? matchedModel.model : modelCode,
+                bays: baysNum,
+                gables: gablesNum,
+                gableLeft: gablesNum > 0 ? hasLeft : false,
+                gableRight: gablesNum > 1 || (/right/i.test(gablesRaw) && gablesNum > 0),
+                gableAttached,
+                gableOptional: false,
+                includeClearspan: false,
+                clearspanOptional: false,
+                finishOption: finishOpt,
+                sierraFinishBronze: !/white/i.test(finishLabel) || /both|either|bronze/i.test(finishLabel),
+                sierraFinishWhite: /white/i.test(finishLabel),
+                finishOptional: false,
+                finishOptionalBronze: false,
+                finishOptionalWhite: false,
+                glazingPerZone: false,
+                glazingWholeRoom: "standard",
+                glazingRoof: "standard",
+                glazingWall: "standard",
+                glazingGable: "standard",
+                glazingClearInsOptional: false,
+                glazingSierraG70Optional: false,
+                glazingSierra5527Optional: false,
+                accessoryQtys: {},
+                optionalAccessories: {},
+                ridgeVentId: "NONE",
+                ridgeVentQty: 1,
+                ridgeVentOptional: false,
+                sideVentId: "NONE",
+                sideVentQty: 1,
+                sideVentOptional: false,
+                includeCrestingFinials: false,
+                crestingFinialsOptional: false,
+                includePeDrawings: false,
+                peDrawingsOptional: false,
+                peDrawingsPrice: 1850,
+                customItems: [],
+                discountType: "percent",
+                discountVal: discountPct,
+                freight: freightAmount,
+                esc: escAmount,
+                escManual: escAmount > 0,
+                weightAlum: 0,
+                weightAlumManual: false,
+                weightGlass: 0,
+                weightGlassManual: false,
+                lastAutoSqFt: null,
+                taxRate: 0,
+                scTaxRate: 7,
+                notes: ""
+              };
+
+              importedItems.push({
+                savedAt,
+                quoteNumber,
+                date: quoteDate,
+                preparedBy: "",
+                customerName: custName,
+                customer: {
+                  name: custName,
+                  address: custAddr,
+                  city: custCity,
+                  state: custState,
+                  zip: custZip,
+                  phone: custPhone,
+                  email: custEmail
+                },
+                frameType,
+                model: modelCode,
+                frameDesign,
+                pitch,
+                bays: baysNum,
+                bayLengthText,
+                gables: gablesNum,
+                gableSidesText,
+                finishLabel,
+                glazingSummary,
+                accessoriesSummary,
+                optionalAccessoriesSummary,
+                discountPct,
+                discountAmount,
+                freightAmount,
+                escAmount,
+                subtotal,
+                taxAmount,
+                grandTotal,
+                depositAmount,
+                savedState: reconstructedState
+              });
+              addedCount++;
+            }
+
+            if (addedCount > 0) {
+              const merged = [...importedItems, ...existing].slice(0, 500);
+              localStorage.setItem(SAVED_KEY, JSON.stringify(merged));
+              renderSavedQuotes();
+            }
+            const skipNote = skippedCount > 0 ? ` (${skippedCount} duplicate${skippedCount === 1 ? "" : "s"} skipped)` : "";
+            showToast(addedCount > 0 ? `Imported ${addedCount} quote(s) from CSV${skipNote}` : `No new quotes imported${skipNote}`);
+          } catch (err) {
+            showToast("CSV import error: " + (err && err.message ? err.message : "Invalid CSV file"));
+          } finally {
+            e.target.value = "";
+          }
+        };
+        reader.readAsText(file);
+      });
+    }
 
     const btnExportSavedCsv = document.getElementById("btn-export-saved-csv");
     if (btnExportSavedCsv) {
