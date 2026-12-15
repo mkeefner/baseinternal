@@ -1207,12 +1207,12 @@ select option:disabled {
                   <input type="text" id="cust-city" class="form-control" placeholder="City (optional)" />
                 </div>
                 <div class="form-group col-4">
-                  <label for="cust-state">State</label>
-                  <input type="text" id="cust-state" class="form-control" placeholder="State (SC = 7% tax)" />
+                  <label for="cust-state">State / Province</label>
+                  <input type="text" id="cust-state" class="form-control" placeholder="e.g. SC or ON (SC = 7% tax)" />
                 </div>
                 <div class="form-group col-4">
-                  <label for="cust-zip">Zip Code</label>
-                  <input type="text" id="cust-zip" class="form-control" placeholder="Zip code (optional)" />
+                  <label for="cust-zip">Zip / Postal Code</label>
+                  <input type="text" id="cust-zip" class="form-control" placeholder="e.g. 29072 or M5V 2T6" />
                 </div>
                 <div class="form-group col-6">
                   <label for="cust-phone">Phone</label>
@@ -9011,7 +9011,7 @@ window.PDFGenerator = (function () {
     drawText("Address:", M + 10, boxTop + 41, 8, "F2", 82, 99, 122);
     drawText(custAddr, M + 52, boxTop + 41, 8, "F1", 30, 41, 59);
 
-    drawText("City/St:", M + 10, boxTop + 54, 8, "F2", 82, 99, 122);
+    drawText("Location:", M + 10, boxTop + 54, 8, "F2", 82, 99, 122);
     drawText(cityStateZip, M + 52, boxTop + 54, 8, "F1", 30, 41, 59);
 
     drawText("Phone:", M + 10, boxTop + 67, 8, "F2", 82, 99, 122);
@@ -11450,7 +11450,7 @@ window.PDFGenerator = (function () {
           <div class="quote-box-content">
             <div class="kv-row"><span>Customer Name:</span><span>${customer.name || "—"}</span></div>
             <div class="kv-row"><span>Street Address:</span><span>${customer.address || "—"}</span></div>
-            <div class="kv-row"><span>City / State / Zip:</span><span>${[customer.city, customer.state, customer.zip].filter(Boolean).join(", ") || "—"}</span></div>
+            <div class="kv-row"><span>City / State-Prov / Zip-Postal:</span><span>${[customer.city, customer.state, customer.zip].filter(Boolean).join(", ") || "—"}</span></div>
             <div class="kv-row"><span>Phone:</span><span>${customer.phone || "—"}</span></div>
             <div class="kv-row"><span>Email:</span><span>${customer.email || "—"}</span></div>
           </div>
@@ -12733,7 +12733,7 @@ window.PDFGenerator = (function () {
         }
         const headers = [
           "Saved_At", "Quote_Date", "Quote_Number", "Customer_Name", "Customer_Email",
-          "Customer_Phone", "Customer_Address", "Customer_City", "Customer_State", "Customer_Zip",
+          "Customer_Phone", "Customer_Address", "Customer_City", "Customer_State_Prov", "Customer_Zip_Postal",
           "Frame_Type", "Model", "Frame_Design", "Pitch", "Bays", "Bays_Length",
           "Gables", "Finish", "Glazing_Summary", "Accessories_Summary", "Optional_Accessories",
           "Discount_Pct", "Discount_Amount", "Freight", "ESC",
@@ -12754,8 +12754,8 @@ window.PDFGenerator = (function () {
             Customer_Phone: c.phone || "",
             Customer_Address: c.address || "",
             Customer_City: c.city || "",
-            Customer_State: c.state || "",
-            Customer_Zip: c.zip || "",
+            Customer_State_Prov: c.state || "",
+            Customer_Zip_Postal: c.zip || "",
             Frame_Type: q.frameType || "",
             Model: q.model || "",
             Frame_Design: q.frameDesign || "",
