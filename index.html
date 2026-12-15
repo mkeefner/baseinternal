@@ -14150,19 +14150,43 @@ window.PDFGenerator = (function () {
         g.add(ventGrp);
       }
 
-      // 7. Crisp 3D Dimension Lines & Floating Labels (matching Lovable!)
-      const side = -1.6, edge = span + 1.6;
-      addBar(g, [0, 0.2, edge], [L, 0.2, edge], dimMat, 0.13);
-      addBar(g, [side, 0.2, 0], [side, 0.2, span], dimMat, 0.13);
-      addBar(g, [side, 0, rz], [side, ridgeHeight, rz], dimMat, 0.13);
-      g.add(makeLabelSprite("Length", fmtFeetIn(L), [L / 2, 0.3, edge]));
-      g.add(makeLabelSprite(free ? "Width" : "Projection", fmtFeetIn(span), [side, 0.3, span / 2]));
-      g.add(makeLabelSprite(free ? "Peak Ht" : "Height", fmtFeetIn(ridgeHeight), [side, ridgeHeight + 0.65, rz]));
+      // 7. Crisp Dynamic 3D Dimension Lines & Floating Labels
+      // Projection/Width follows the closest gable side; Ridge/Peak Height follows the furthest side.
+      const dimLengthGrp = new THREE.Group();
+      addBar(dimLengthGrp, [0, 0.2, 0], [L, 0.2, 0], dimMat, 0.13);
+      dimLengthGrp.add(makeLabelSprite("Length", fmtFeetIn(L), [L / 2, 0.3, 0]));
+      dimLengthGrp.position.z = span + 1.6;
+      g.add(dimLengthGrp);
+
+      const dimProjGrp = new THREE.Group();
+      addBar(dimProjGrp, [0, 0.2, 0], [0, 0.2, span], dimMat, 0.13);
+      dimProjGrp.add(makeLabelSprite(free ? "Width" : "Projection", fmtFeetIn(span), [0, 0.3, span / 2]));
+      g.add(dimProjGrp);
+
+      const dimRidgeGrp = new THREE.Group();
+      addBar(dimRidgeGrp, [0, 0, rz], [0, ridgeHeight, rz], dimMat, 0.13);
+      dimRidgeGrp.add(makeLabelSprite(free ? "Peak Ht" : "Ridge Ht", fmtFeetIn(ridgeHeight), [0, ridgeHeight + 0.65, rz]));
+      g.add(dimRidgeGrp);
+
+      dynamicDims = { L, span, free, dimLengthGrp, dimProjGrp, dimRidgeGrp };
 
       fitCamera(L, span, ridgeHeight, false);
+      updateDynamicDimensions();
 
       const capEl = document.getElementById("preview-3d-caption");
       if (capEl) capEl.textContent = `${modelData.frameType} ${modelData.model} • ${bays} Bays`;
+    }
+
+    let dynamicDims = null;
+    function updateDynamicDimensions() {
+      if (!dynamicDims) return;
+      const { L, span, free, dimLengthGrp, dimProjGrp, dimRidgeGrp } = dynamicDims;
+      const leftSide = -1.6;
+      const rightSide = L + 1.6;
+      const closerIsLeft = camera.position.x < 0;
+      dimProjGrp.position.x = closerIsLeft ? leftSide : rightSide;
+      dimRidgeGrp.position.x = closerIsLeft ? rightSide : leftSide;
+      dimLengthGrp.position.z = free && camera.position.z < 0 ? -1.6 : span + 1.6;
     }
 
     function resize() {
@@ -14178,6 +14202,7 @@ window.PDFGenerator = (function () {
     function animate() {
       requestAnimationFrame(animate);
       controls.update();
+      updateDynamicDimensions();
       renderer.render(scene, camera);
     }
     animate();
