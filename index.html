@@ -1349,10 +1349,47 @@ select option:disabled {
             </div>
           </div>
 
-          <!-- STEP 3: GLAZING -->
+          <!-- STEP 3: CUSTOM OPTIONS -->
+          <div class="card">
+            <div class="card-header" style="flex-wrap: wrap; gap: 8px;">
+              <h2><span class="step-badge">3</span> Custom Options</h2>
+              <button type="button" class="btn btn-outline btn-sm" id="btn-add-custom-item">
+                + Add Custom Option
+              </button>
+            </div>
+            <div class="card-body">
+              <div id="pe-drawings-row" class="acc-item-row" style="flex-wrap: wrap; gap: 10px;">
+                <div class="acc-item-info" style="min-width: 220px;">
+                  <label class="checkbox-label" style="font-size: 13.5px; color: var(--text-main);">
+                    <input type="checkbox" id="chk-pe-drawings" />
+                    <span class="acc-item-name">PE Stamped Drawings with Calc Package</span>
+                  </label>
+                  <div class="acc-item-price" id="lbl-pe-drawings-status" style="margin-left: 22px;">
+                    Select preset or enter custom price ($ USD)
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <select id="select-pe-drawings-price" class="form-control" style="width: auto; min-width: 125px; padding: 6px 8px; font-weight: 700;">
+                    <option value="1850" selected>$1,850</option>
+                    <option value="2450">$2,450</option>
+                    <option value="2850">$2,850</option>
+                    <option value="custom">Custom</option>
+                  </select>
+                  <input type="number" id="input-pe-drawings-price" class="form-control" min="0" step="1" value="1850" style="width: 110px; padding: 6px 8px; font-weight: 700;" title="Editable price ($ USD)" />
+                  <label class="acc-opt-toggle" id="lbl-pe-drawings-opt" title="Show PE Stamped Drawings as Optional (price if added without adding to room total)">
+                    <input type="checkbox" id="chk-pe-drawings-optional" />
+                    <span>Optional</span>
+                  </label>
+                </div>
+              </div>
+              <div id="custom-items-list" style="margin-top: 10px;"></div>
+            </div>
+          </div>
+
+          <!-- STEP 4: GLAZING -->
           <div class="card">
             <div class="card-header">
-              <h2><span class="step-badge">3</span> Glazing</h2>
+              <h2><span class="step-badge">4</span> Glazing</h2>
               <span style="font-size: 11.5px; color: var(--text-muted); font-weight: 600;">
                 Geneva: Clear Insulated / Low-E "G70" / Super Low-E "55/27" (Roof) • Sierra: Low-E "G70" / Super Low-E "55/27" (Roof)
               </span>
@@ -1384,10 +1421,10 @@ select option:disabled {
             </div>
           </div>
 
-          <!-- STEP 4: DOORS, WINDOWS, VENTS, FANS & BENCHES -->
+          <!-- STEP 5: DOORS, WINDOWS, VENTS, FANS & BENCHES -->
           <div class="card">
             <div class="card-header">
-              <h2><span class="step-badge">4</span> Doors, Windows, Motorized Vents &amp; Accessories</h2>
+              <h2><span class="step-badge">5</span> Doors, Windows, Motorized Vents &amp; Accessories</h2>
               <button type="button" class="btn btn-outline btn-sm" id="btn-clear-accessories">
                 Clear Accessories
               </button>
@@ -1457,10 +1494,10 @@ select option:disabled {
             </div>
           </div>
 
-          <!-- STEP 5: FREIGHT, ESC & DISCOUNT -->
+          <!-- STEP 6: FREIGHT, ESC & DISCOUNT -->
           <div class="card">
             <div class="card-header" style="flex-wrap: wrap; gap: 8px;">
-              <h2><span class="step-badge">5</span> Freight, ESC &amp; Discount</h2>
+              <h2><span class="step-badge">6</span> Freight, ESC &amp; Discount</h2>
               <div style="display: flex; gap: 8px; flex-wrap: wrap;">
                 <button type="button" class="btn btn-outline btn-sm" id="btn-auto-calc-weights-esc">
                   Auto-Calc Weights &amp; ESC
@@ -9600,7 +9637,10 @@ window.PDFGenerator = (function () {
     includeCrestingFinials: false,
     crestingFinialsOptional: false,
 
-    // Custom Line Items & Adjustments
+    // Custom Options (PE Stamped Drawings with Calc Package + Custom Line Items)
+    includePeDrawings: false,
+    peDrawingsOptional: false,
+    peDrawingsPrice: 1850,
     customItems: [],
     discountType: "percent",
     discountVal: 0,
@@ -10080,6 +10120,21 @@ window.PDFGenerator = (function () {
       });
     }
 
+    // PE Stamped Drawings with Calc Package (Included or Optional)
+    const pePrice = Math.round(Math.max(0, Number(state.peDrawingsPrice) || 0));
+    if (state.includePeDrawings && !state.peDrawingsOptional && pePrice > 0) {
+      accessoriesTotal += pePrice;
+      selectedAccessories.push({
+        id: "pe_stamped_drawings",
+        category: "Custom Options",
+        name: "PE Stamped Drawings with Calc Package",
+        qty: 1,
+        price: pePrice,
+        total: pePrice,
+        optional: false
+      });
+    }
+
     // 7. Custom Line Items
     let customItemsTotal = 0;
     state.customItems.forEach((item) => {
@@ -10161,6 +10216,17 @@ window.PDFGenerator = (function () {
           total: bestOptTotal
         });
       }
+    }
+
+    if (state.peDrawingsOptional && pePrice > 0) {
+      optionalRoomOptions.push({
+        category: "Custom Option",
+        name: "PE Stamped Drawings with Calc Package",
+        subtitle: "PE Stamped Drawings & Engineering Calc Package",
+        qtyText: "1 Package",
+        unitText: fmtMoney(pePrice),
+        total: pePrice
+      });
     }
 
     const allOptionalItems = [
@@ -12353,6 +12419,38 @@ window.PDFGenerator = (function () {
       }
     });
 
+    // Sync Step 3 Custom Options: PE Stamped Drawings with Calc Package
+    const peRow = document.getElementById("pe-drawings-row");
+    const chkPe = document.getElementById("chk-pe-drawings");
+    const chkPeOpt = document.getElementById("chk-pe-drawings-optional");
+    const lblPeOpt = document.getElementById("lbl-pe-drawings-opt");
+    const selPe = document.getElementById("select-pe-drawings-price");
+    const inpPe = document.getElementById("input-pe-drawings-price");
+    const lblPeStatus = document.getElementById("lbl-pe-drawings-status");
+    const peVal = Math.round(Math.max(0, Number(state.peDrawingsPrice) || 0));
+    const peInc = !!state.includePeDrawings && !state.peDrawingsOptional;
+    const peOpt = !!state.peDrawingsOptional;
+    if (chkPe) chkPe.checked = peInc;
+    if (chkPeOpt) chkPeOpt.checked = peOpt;
+    if (lblPeOpt) lblPeOpt.classList.toggle("active", peOpt);
+    if (peRow) {
+      peRow.classList.toggle("selected", peInc);
+      peRow.classList.toggle("optional-item", peOpt);
+    }
+    if (inpPe && document.activeElement !== inpPe) inpPe.value = peVal;
+    if (selPe) {
+      selPe.value = ["1850", "2450", "2850"].includes(String(peVal)) ? String(peVal) : "custom";
+    }
+    if (lblPeStatus) {
+      if (peInc) {
+        lblPeStatus.innerHTML = `<strong>Included in Quote Total: ${fmtMoney(peVal)} USD</strong>`;
+      } else if (peOpt) {
+        lblPeStatus.innerHTML = `<strong style="color: #8f4f10;">Optional (not in total): +${fmtMoney(peVal)} USD if added</strong>`;
+      } else {
+        lblPeStatus.textContent = `Preset ($1,850 / $2,450 / $2,850) or edit custom price ($ USD)`;
+      }
+    }
+
     // Sync Step 5 editable Room Weights (Aluminum Class 60, Glass Class 70) & ESC boxes
     const alumInput = document.getElementById("input-weight-aluminum");
     const glassInput = document.getElementById("input-weight-glass");
@@ -12645,6 +12743,9 @@ window.PDFGenerator = (function () {
       state.sideVentOptional = !!q.savedState.sideVentOptional;
       state.includeCrestingFinials = !!q.savedState.includeCrestingFinials;
       state.crestingFinialsOptional = !!q.savedState.crestingFinialsOptional;
+      state.includePeDrawings = !!q.savedState.includePeDrawings;
+      state.peDrawingsOptional = !!q.savedState.peDrawingsOptional;
+      state.peDrawingsPrice = q.savedState.peDrawingsPrice !== undefined ? Number(q.savedState.peDrawingsPrice) : 1850;
       const c = q.customer || {};
       document.getElementById("cust-name").value = c.name || "";
       document.getElementById("cust-address").value = c.address || "";
@@ -13096,6 +13197,9 @@ window.PDFGenerator = (function () {
       state.sideVentOptional = false;
       state.includeCrestingFinials = false;
       state.crestingFinialsOptional = false;
+      state.includePeDrawings = false;
+      state.peDrawingsOptional = false;
+      state.peDrawingsPrice = 1850;
       state.discountType = "percent";
       state.discountVal = 0;
       state.freight = 0;
@@ -13121,6 +13225,49 @@ window.PDFGenerator = (function () {
       updateUI();
       showToast("Reset to default configuration (Geneva BWS-CG6, 3 Bays)");
     });
+
+    // Step 3 Custom Options: PE Stamped Drawings with Calc Package listeners
+    const chkPeDrawings = document.getElementById("chk-pe-drawings");
+    if (chkPeDrawings) {
+      chkPeDrawings.addEventListener("change", (e) => {
+        state.includePeDrawings = e.target.checked;
+        if (state.includePeDrawings) state.peDrawingsOptional = false;
+        updateSummariesOnly();
+      });
+    }
+    const chkPeDrawingsOpt = document.getElementById("chk-pe-drawings-optional");
+    if (chkPeDrawingsOpt) {
+      chkPeDrawingsOpt.addEventListener("change", (e) => {
+        state.peDrawingsOptional = e.target.checked;
+        if (state.peDrawingsOptional) state.includePeDrawings = false;
+        updateSummariesOnly();
+      });
+    }
+    const selPeDrawingsPrice = document.getElementById("select-pe-drawings-price");
+    if (selPeDrawingsPrice) {
+      selPeDrawingsPrice.addEventListener("change", (e) => {
+        const val = e.target.value;
+        if (val !== "custom") {
+          state.peDrawingsPrice = Number(val) || 1850;
+          const inp = document.getElementById("input-pe-drawings-price");
+          if (inp) inp.value = state.peDrawingsPrice;
+          updateSummariesOnly();
+        } else {
+          const inp = document.getElementById("input-pe-drawings-price");
+          if (inp) {
+            inp.focus();
+            inp.select();
+          }
+        }
+      });
+    }
+    const inpPeDrawingsPrice = document.getElementById("input-pe-drawings-price");
+    if (inpPeDrawingsPrice) {
+      inpPeDrawingsPrice.addEventListener("input", (e) => {
+        state.peDrawingsPrice = Math.max(0, Number(e.target.value) || 0);
+        updateSummariesOnly();
+      });
+    }
 
     // Optional Section 5 listeners (only if present in DOM)
     const btnAddCustom = document.getElementById("btn-add-custom-item");
