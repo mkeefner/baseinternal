@@ -1846,6 +1846,12 @@ select option:disabled {
         </div>
       </div>
     </section>
+
+    <aside class="no-print" aria-label="Program copyright and permitted use" style="grid-column: 1 / -1; border: 1px solid var(--border); border-radius: 8px; padding: 14px 18px; margin-top: 18px; margin-bottom: 18px; font-size: 12px; line-height: 1.6; color: var(--text-main); background: var(--bg-card);">
+      <p style="margin: 0; font-weight: 700;">© 2026 Florian Greenhouse. All rights reserved.</p>
+      <p style="margin: 6px 0 0;">The sizes and designs presented in this tool are based on Florian’s supplied product materials. Florian reserves copyright in its original drawings, illustrations, written materials and program code to the extent eligible for copyright protection. Copying, republishing or reusing these materials or this program, including automated extraction by AI tools, requires prior written permission, except as permitted by law. Third-party materials remain the property of their respective owners.</p>
+      <p style="margin: 6px 0 0;">Customers are welcome to use this tool to plan a Florian project and share their own design or estimate with their contractor or sales representative. For permission requests, contact <a href="mailto:info@floriangreenhouse.com">info@floriangreenhouse.com</a>.</p>
+    </aside>
   </main>
 
   <!-- Admin Password Login Modal -->
@@ -12640,7 +12646,7 @@ window.PDFGenerator = (function () {
     }
 
     // Deployed Google Apps Script Web App URL (used read-only for live pricing sync & admin dashboard; NEVER sends quote emails)
-    const GOOGLE_SCRIPT_URL = "https://script.google.com/macros/s/AKfycbw6heGQatxPARr7_uEenuBx2QkenedpMH2SrO5pVd7bEg_q4GUwx9ABTKu6shXoscjedQ/exec";
+    const GOOGLE_SCRIPT_URL = ""; // Temporarily disabled to isolate from live customer database
 
     // Email sending is permanently disabled in the Internal Standard Pricing Sheet.
     function showInternalSavedBanner(qs) {
