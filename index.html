@@ -929,7 +929,7 @@ select option:disabled {
 /* Custom Line Items list */
 .custom-item-row {
   display: grid;
-  grid-template-columns: 1fr 80px 110px 34px;
+  grid-template-columns: 1fr 70px 105px auto 34px;
   gap: 8px;
   margin-bottom: 8px;
   align-items: center;
@@ -9402,10 +9402,10 @@ window.PDFGenerator = (function () {
       });
     }
 
-    // 7. Custom Line Items
+    // 7. Custom Line Items (Included only; optional ones go into optionalRoomOptions)
     if (Array.isArray(customItems)) {
       customItems.forEach((item) => {
-        if (item && item.name && (Number(item.price) || 0) !== 0) {
+        if (item && !item.optional && item.name && (Number(item.price) || 0) !== 0) {
           const q = Number(item.qty) || 1;
           const p = Number(item.price) || 0;
           lineItems.push({
@@ -10153,9 +10153,10 @@ window.PDFGenerator = (function () {
       });
     }
 
-    // 7. Custom Line Items
+    // 7. Custom Line Items (only non-optional items add to room total)
     let customItemsTotal = 0;
     state.customItems.forEach((item) => {
+      if (item.optional) return;
       const q = Number(item.qty) || 1;
       const p = Number(item.price) || 0;
       customItemsTotal += q * p;
@@ -10246,6 +10247,21 @@ window.PDFGenerator = (function () {
         total: pePrice
       });
     }
+    state.customItems.forEach((it) => {
+      if (it && it.optional && it.name && (Number(it.price) || 0) !== 0) {
+        const q = Number(it.qty) || 1;
+        const p = Number(it.price) || 0;
+        const lineTot = Math.round(q * p);
+        optionalRoomOptions.push({
+          category: "Custom Option",
+          name: it.name,
+          subtitle: "Custom Option",
+          qtyText: q > 1 ? `${q} × ${fmtMoney(p)}` : "1",
+          unitText: fmtMoney(p),
+          total: lineTot
+        });
+      }
+    });
 
     const allOptionalItems = [
       ...optionalRoomOptions,
@@ -11797,10 +11813,14 @@ window.PDFGenerator = (function () {
     container.innerHTML = state.customItems
       .map(
         (item, idx) => `
-      <div class="custom-item-row">
+      <div class="custom-item-row" style="${item.optional ? "background: #fdf8ef; border: 1px solid #ecc98e; padding: 6px; border-radius: 7px;" : ""}">
         <input type="text" class="form-control custom-item-name" data-idx="${idx}" placeholder="Custom item description" value="${item.name.replace(/"/g, "&quot;")}" />
         <input type="number" class="form-control custom-item-qty" data-idx="${idx}" min="1" step="1" value="${item.qty}" title="Quantity" />
         <input type="number" class="form-control custom-item-price" data-idx="${idx}" step="any" value="${item.price}" placeholder="Unit Price ($)" title="Unit Price ($)" />
+        <label class="acc-opt-toggle ${item.optional ? "active" : ""}" title="Show as Optional (price if added without adding to room total)">
+          <input type="checkbox" class="custom-item-opt" data-idx="${idx}" ${item.optional ? "checked" : ""} />
+          <span>Optional</span>
+        </label>
         <button type="button" class="btn-icon-remove" data-remove-idx="${idx}" title="Remove option">×</button>
       </div>
     `
@@ -11825,6 +11845,14 @@ window.PDFGenerator = (function () {
       el.addEventListener("input", (e) => {
         const i = Number(e.target.getAttribute("data-idx"));
         state.customItems[i].price = Number(e.target.value) || 0;
+        updateSummariesOnly();
+      });
+    });
+    container.querySelectorAll(".custom-item-opt").forEach((el) => {
+      el.addEventListener("change", (e) => {
+        const i = Number(e.target.getAttribute("data-idx"));
+        state.customItems[i].optional = e.target.checked;
+        renderCustomItemsList();
         updateSummariesOnly();
       });
     });
@@ -11954,7 +11982,7 @@ window.PDFGenerator = (function () {
       .join("");
 
     const customRowsHTML = customItems
-      .filter((it) => it.name && (Number(it.price) || 0) !== 0)
+      .filter((it) => !it.optional && it.name && (Number(it.price) || 0) !== 0)
       .map((it) => {
         const q = Number(it.qty) || 1;
         const p = Number(it.price) || 0;
@@ -12427,9 +12455,9 @@ window.PDFGenerator = (function () {
       `);
     });
 
-    // Custom Items rows
+    // Custom Items rows (non-optional only; optional ones show in Options and Accessories below)
     state.customItems.forEach((it) => {
-      if (it.name && (Number(it.price) || 0) !== 0) {
+      if (!it.optional && it.name && (Number(it.price) || 0) !== 0) {
         const q = Number(it.qty) || 1;
         const p = Number(it.price) || 0;
         rows.push(`
@@ -13344,7 +13372,7 @@ window.PDFGenerator = (function () {
     const btnAddCustom = document.getElementById("btn-add-custom-item");
     if (btnAddCustom) {
       btnAddCustom.addEventListener("click", () => {
-        state.customItems.push({ name: "", qty: 1, price: 0 });
+        state.customItems.push({ name: "", qty: 1, price: 0, optional: false });
         renderCustomItemsList();
       });
     }
