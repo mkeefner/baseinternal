@@ -1534,7 +1534,7 @@ select option:disabled {
 
               <div class="form-grid">
                 <div class="form-group col-4">
-                  <label for="input-freight">Freight ($ USD)</label>
+                  <label for="input-freight">Freight <span id="lbl-freight-zip"></span>($ USD)</label>
                   <input type="number" id="input-freight" class="form-control" min="0" step="1" placeholder="0" />
                 </div>
                 <div class="form-group col-4">
@@ -9459,7 +9459,8 @@ window.PDFGenerator = (function () {
       summaryRows.push({ label: `Discount (${pricing.discountLabel}):`, value: "-" + formatMoney(pricing.discountAmount) });
     }
     if (pricing.freightAmount > 0) {
-      summaryRows.push({ label: "Freight:", value: formatMoney(pricing.freightAmount) });
+      const fZip = customer && customer.zip ? ` (${customer.zip})` : "";
+      summaryRows.push({ label: `Freight${fZip}:`, value: formatMoney(pricing.freightAmount) });
     }
     if (pricing.escAmount > 0) {
       summaryRows.push({ label: "ESC:", value: formatMoney(pricing.escAmount) });
@@ -12060,7 +12061,7 @@ window.PDFGenerator = (function () {
             ${
               pricing.freightAmount > 0
                 ? `<tr>
-                    <td><div class="item-main">Freight</div></td>
+                    <td><div class="item-main">Freight${customer.zip ? ` (${customer.zip})` : ""}</div></td>
                     <td>Delivery</td>
                     <td class="num"><strong>${fmtMoney(pricing.freightAmount)}</strong></td>
                   </tr>`
@@ -12503,10 +12504,16 @@ window.PDFGenerator = (function () {
         </tr>
       `);
     }
+    const freightZipLbl = document.getElementById("lbl-freight-zip");
+    if (freightZipLbl) {
+      freightZipLbl.textContent = quoteState.customer && quoteState.customer.zip ? `(${quoteState.customer.zip}) ` : "";
+    }
+
     if (pricing.freightAmount > 0) {
+      const fZip = quoteState.customer && quoteState.customer.zip ? ` (${quoteState.customer.zip})` : "";
       rows.push(`
         <tr>
-          <td><div class="item-main">Freight</div></td>
+          <td><div class="item-main">Freight${fZip}</div></td>
           <td>Delivery</td>
           <td class="num"><strong>${fmtMoney(pricing.freightAmount)}</strong></td>
         </tr>
