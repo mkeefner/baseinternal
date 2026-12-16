@@ -1093,6 +1093,23 @@ select option:disabled {
   border-radius: 3px;
 }
 
+.quote-sheet-wrapper.quote-sheet-landscape,
+.pdf-attachment-page.quote-sheet-landscape {
+  max-width: 1120px;
+}
+
+.pdf-attachment-page {
+  max-width: 900px;
+  margin: 20px auto 0;
+  background: #ffffff;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--border);
+  padding: 28px 32px;
+  page-break-before: always;
+  break-before: page;
+}
+
 /* Print Media Query for crisp browser PDF export */
 @media print {
   body {
@@ -1113,9 +1130,18 @@ select option:disabled {
     display: block !important;
   }
   .quote-sheet-wrapper,
-  .quote-sheet-wrapper.quote-sheet-editing {
+  .quote-sheet-wrapper.quote-sheet-editing,
+  .pdf-attachment-page {
     box-shadow: none;
+    border: none;
+    max-width: 100% !important;
     outline: none !important;
+    padding: 0;
+  }
+  .pdf-attachment-page {
+    margin: 0;
+    page-break-before: always;
+    break-before: page;
   }
     border: none;
     padding: 0;
@@ -1124,6 +1150,7 @@ select option:disabled {
 }
 
   </style>
+  <style id="dynamic-print-page-style">@page { size: portrait; }</style>
 </head>
 <body>
   <!-- Shown ONLY if opened in an email previewer or viewer where JavaScript is blocked -->
@@ -1741,6 +1768,13 @@ select option:disabled {
           <button type="button" class="btn btn-outline" id="btn-back-to-editor">
             ← Back to Configurator
           </button>
+          <button type="button" class="btn btn-outline" id="btn-toggle-orientation" title="Switch page layout between Portrait and Landscape">
+            Page: Portrait
+          </button>
+          <button type="button" class="btn btn-outline" id="btn-add-pdf-attachments" title="Upload additional images/drawings to include as extra pages in the same PDF">
+            + Add Uploads to PDF (<span id="pdf-attachments-count">0</span>)
+          </button>
+          <input type="file" id="input-pdf-attachments" accept="image/*" multiple style="display: none;" />
           <button type="button" class="btn btn-accent" id="btn-toggle-edit-sheet">
             Edit Sheet Text
           </button>
@@ -1763,9 +1797,21 @@ select option:disabled {
         Edit Mode Active: Click any text on the quote sheet below to customize descriptions, dimensions, notes, or amounts for a custom room. Use <strong>Print / Browser PDF</strong> to save your custom text edits to PDF.
       </div>
 
+      <div id="pdf-attachments-manager" class="no-print" style="display: none; max-width: 900px; margin: 0 auto 14px; background: #ffffff; border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px;">
+          <strong style="font-size: 13px; color: var(--primary);">Additional Uploads Included in One PDF (Added as Extra Pages)</strong>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" class="btn btn-outline btn-sm" id="btn-add-more-attachments">+ Add More</button>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-clear-attachments" style="color: var(--danger); border-color: #fecaca;">Clear All</button>
+          </div>
+        </div>
+        <div id="pdf-attachments-list" style="display: grid; gap: 8px;"></div>
+      </div>
+
       <div id="quote-email-status-banner" class="no-print" style="display: none; max-width: 900px; margin: 0 auto 14px; padding: 11px 16px; border-radius: 8px; font-size: 13px; font-weight: 600; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;"></div>
 
       <div class="quote-sheet-wrapper" id="printable-quote-sheet"></div>
+      <div id="pdf-attachments-pages"></div>
     </section>
 
     <!-- TAB 3: SAVED QUOTES (INTERNAL PRICING HISTORY) -->
@@ -9587,7 +9633,12 @@ window.PDFGenerator = (function () {
     const contentStream = ops.join("\n");
     const objects = [];
     objects.push("1 0 obj\n<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
-    objects.push("2 0 obj\n<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
+    const extraAttachments = Array.isArray(quoteState.pdfAttachments)
+      ? quoteState.pdfAttachments.filter((a) => a && a.hex && a.width && a.height)
+      : [];
+    const isAttLandscape = quoteState.pdfOrientation === "landscape";
+    const attW = isAttLandscape ? 792 : 612;
+    const attH = isAttLandscape ? 612 : 792;
 
     const xObjParts = [];
     let nextObjNum = 7;
@@ -9602,6 +9653,17 @@ window.PDFGenerator = (function () {
       cadObjNum = nextObjNum++;
       xObjParts.push(`/ImCad ${cadObjNum} 0 R`);
     }
+
+    // Reserve object numbers for any additional uploaded attachment pages
+    const attPageDefs = extraAttachments.map((att, idx) => {
+      const pageObjNum = nextObjNum++;
+      const streamObjNum = nextObjNum++;
+      const imgObjNum = nextObjNum++;
+      return { att, idx, pageObjNum, streamObjNum, imgObjNum };
+    });
+
+    const pageKidsRefs = ["3 0 R", ...attPageDefs.map((d) => `${d.pageObjNum} 0 R`)];
+    objects.push(`2 0 obj\n<< /Type /Pages /Kids [${pageKidsRefs.join(" ")}] /Count ${pageKidsRefs.length} >>\nendobj\n`);
 
     const xObjectRes = xObjParts.length > 0 ? ` /XObject << ${xObjParts.join(" ")} >>` : "";
     objects.push(
@@ -9624,6 +9686,36 @@ window.PDFGenerator = (function () {
         `${cadObjNum} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${cadEntry.width} /Height ${cadEntry.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode] /Length ${cadHex.length} >>\nstream\n${cadHex}\nendstream\nendobj\n`
       );
     }
+
+    // Append each additional uploaded image as its own page inside the same PDF
+    attPageDefs.forEach(({ att, idx, pageObjNum, streamObjNum, imgObjNum }) => {
+      const aOps = [];
+      const padM = 34;
+      const headH = 34;
+      const headYPdf = attH - padM - headH;
+      aOps.push(`0.075 0.192 0.361 rg ${padM} ${headYPdf.toFixed(2)} ${(attW - padM * 2).toFixed(2)} ${headH} re f`);
+      const titleStr = `Quote #${quoteMeta.quoteNumber || "Q-1001"}  |  Attachment ${idx + 1}: ${att.title || att.name || "Uploaded Document"}`;
+      aOps.push(`1.000 1.000 1.000 rg BT /F2 10.0 Tf ${(padM + 10).toFixed(2)} ${(headYPdf + 13).toFixed(2)} Td (${escapePDFText(titleStr)}) Tj ET`);
+      const maxW = attW - padM * 2;
+      const maxH = attH - padM * 2 - headH - 18;
+      const sc = Math.min(maxW / att.width, maxH / att.height);
+      const drawW = att.width * sc;
+      const drawH = att.height * sc;
+      const dx = padM + (maxW - drawW) / 2;
+      const dy = padM + (maxH - drawH) / 2;
+      aOps.push(`q ${drawW.toFixed(2)} 0 0 ${drawH.toFixed(2)} ${dx.toFixed(2)} ${dy.toFixed(2)} cm /ImAtt Do Q`);
+      const aStream = aOps.join("\n");
+
+      objects.push(
+        `${pageObjNum} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${attW} ${attH}] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> /XObject << /ImAtt ${imgObjNum} 0 R >> >> /Contents ${streamObjNum} 0 R >>\nendobj\n`
+      );
+      objects.push(
+        `${streamObjNum} 0 obj\n<< /Length ${aStream.length} >>\nstream\n${aStream}\nendstream\nendobj\n`
+      );
+      objects.push(
+        `${imgObjNum} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${att.width} /Height ${att.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode] /Length ${att.hex.length} >>\nstream\n${att.hex}\nendstream\nendobj\n`
+      );
+    });
 
     let pdf = "%PDF-1.4\n";
     const offsets = [0];
@@ -9723,6 +9815,8 @@ window.PDFGenerator = (function () {
   let uploadedCustomImage = null; // { dataUrl, hex, width, height, name, useOnQuote }
   let quoteSheetEditMode = false;
   let quoteSheetHasCustomEdits = false;
+  let pdfOrientation = "portrait"; // "portrait" | "landscape"
+  let pdfAttachments = []; // Array of { dataUrl, hex, width, height, name, title }
 
   const fmtMoney = PDFGen.formatMoney;
   const parseInches = PDFGen.parseFeetInchesToInches;
@@ -10406,6 +10500,8 @@ window.PDFGenerator = (function () {
       allOptionalItems,
       customItems: state.customItems,
       customImage: uploadedCustomImage,
+      pdfOrientation,
+      pdfAttachments,
       notes: (document.getElementById("input-notes") && document.getElementById("input-notes").value) || "",
       specs,
       pricing: {
@@ -13651,6 +13747,186 @@ window.PDFGenerator = (function () {
         applySheetEditModeUI();
         renderPrintableQuoteSheet(computeQuoteState(), true);
         showToast("Reset quote sheet text to configurator values");
+      });
+    }
+
+    // Portrait / Landscape Orientation Toggle for Quote Sheet & Print/PDF
+    const btnToggleOrientation = document.getElementById("btn-toggle-orientation");
+    const dynamicPrintStyle = document.getElementById("dynamic-print-page-style");
+
+    function applyOrientationUI() {
+      const isLand = pdfOrientation === "landscape";
+      if (btnToggleOrientation) {
+        btnToggleOrientation.textContent = isLand ? "Page: Landscape" : "Page: Portrait";
+      }
+      if (dynamicPrintStyle) {
+        dynamicPrintStyle.textContent = `@page { size: ${pdfOrientation}; }`;
+      }
+      if (sheetEl) {
+        sheetEl.classList.toggle("quote-sheet-landscape", isLand);
+      }
+      document.querySelectorAll(".pdf-attachment-page").forEach((el) => {
+        el.classList.toggle("quote-sheet-landscape", isLand);
+      });
+    }
+
+    if (btnToggleOrientation) {
+      btnToggleOrientation.addEventListener("click", () => {
+        pdfOrientation = pdfOrientation === "portrait" ? "landscape" : "portrait";
+        applyOrientationUI();
+        showToast(`Page layout switched to ${pdfOrientation === "landscape" ? "Landscape" : "Portrait"}`);
+      });
+    }
+
+    // Additional Uploads Combined Into One PDF (Extra Pages)
+    const btnAddAtt = document.getElementById("btn-add-pdf-attachments");
+    const btnAddMoreAtt = document.getElementById("btn-add-more-attachments");
+    const btnClearAtt = document.getElementById("btn-clear-attachments");
+    const inputPdfAtt = document.getElementById("input-pdf-attachments");
+
+    function renderPdfAttachmentsUI() {
+      const countEl = document.getElementById("pdf-attachments-count");
+      const mgr = document.getElementById("pdf-attachments-manager");
+      const listEl = document.getElementById("pdf-attachments-list");
+      const pagesEl = document.getElementById("pdf-attachments-pages");
+      if (countEl) countEl.textContent = String(pdfAttachments.length);
+      if (mgr) mgr.style.display = pdfAttachments.length > 0 ? "block" : "none";
+
+      if (listEl) {
+        listEl.innerHTML = pdfAttachments
+          .map(
+            (att, idx) => `
+          <div style="display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--bg-subtle); flex-wrap: wrap;">
+            <img src="${att.dataUrl}" alt="${att.name}" style="width: 48px; height: 36px; object-fit: contain; background: #ffffff; border: 1px solid var(--border); border-radius: 4px;" />
+            <input type="text" class="form-control pdf-att-title-input" data-att-idx="${idx}" value="${String(att.title || att.name || "").replace(/"/g, "&quot;")}" placeholder="Page title / caption" style="flex: 1; min-width: 180px; padding: 5px 8px; font-size: 12.5px;" />
+            <span style="font-size: 11px; color: var(--text-muted); font-weight: 600;">Page ${idx + 2}</span>
+            <button type="button" class="btn btn-outline btn-sm" data-att-remove="${idx}" style="color: var(--danger); border-color: #fecaca;">Remove</button>
+          </div>
+        `
+          )
+          .join("");
+
+        listEl.querySelectorAll(".pdf-att-title-input").forEach((inp) => {
+          inp.addEventListener("input", (e) => {
+            const i = Number(e.target.getAttribute("data-att-idx"));
+            if (pdfAttachments[i]) {
+              pdfAttachments[i].title = e.target.value;
+              const cap = document.getElementById(`pdf-att-page-title-${i}`);
+              if (cap) cap.textContent = `Attachment ${i + 1}: ${e.target.value || pdfAttachments[i].name}`;
+            }
+          });
+        });
+        listEl.querySelectorAll("[data-att-remove]").forEach((btn) => {
+          btn.addEventListener("click", (e) => {
+            const i = Number(e.currentTarget.getAttribute("data-att-remove"));
+            pdfAttachments.splice(i, 1);
+            renderPdfAttachmentsUI();
+          });
+        });
+      }
+
+      if (pagesEl) {
+        const qNum = (document.getElementById("quote-number") && document.getElementById("quote-number").value) || "Quote";
+        const isLand = pdfOrientation === "landscape";
+        pagesEl.innerHTML = pdfAttachments
+          .map(
+            (att, idx) => `
+          <div class="pdf-attachment-page ${isLand ? "quote-sheet-landscape" : ""}">
+            <div style="display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid var(--primary); padding-bottom: 8px; margin-bottom: 14px;">
+              <strong id="pdf-att-page-title-${idx}" style="color: var(--primary); font-size: 14px;">Attachment ${idx + 1}: ${att.title || att.name}</strong>
+              <span style="font-size: 12px; color: var(--text-muted); font-weight: 600;">Quote #${qNum} • Page ${idx + 2}</span>
+            </div>
+            <div style="text-align: center;">
+              <img src="${att.dataUrl}" alt="${att.title || att.name}" style="max-width: 100%; max-height: ${isLand ? "540px" : "860px"}; object-fit: contain; border-radius: 4px;" />
+            </div>
+          </div>
+        `
+          )
+          .join("");
+      }
+    }
+
+    function processAttachmentFiles(fileList) {
+      const files = Array.from(fileList || []).filter((f) => f && f.type && f.type.startsWith("image/"));
+      if (!files.length) {
+        showToast("Please select one or more image files (JPG, PNG, WebP, GIF).");
+        return;
+      }
+      let remaining = files.length;
+      let added = 0;
+      files.forEach((file) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const maxSide = 1400;
+              let w = img.naturalWidth || img.width || 800;
+              let h = img.naturalHeight || img.height || 600;
+              const scale = Math.min(1, maxSide / Math.max(w, h));
+              w = Math.max(1, Math.round(w * scale));
+              h = Math.max(1, Math.round(h * scale));
+              const c = document.createElement("canvas");
+              c.width = w;
+              c.height = h;
+              const cx = c.getContext("2d");
+              cx.fillStyle = "#ffffff";
+              cx.fillRect(0, 0, w, h);
+              cx.drawImage(img, 0, 0, w, h);
+              const jpegDataUrl = c.toDataURL("image/jpeg", 0.86);
+              const b64 = jpegDataUrl.split(",")[1] || "";
+              const bin = atob(b64);
+              let hex = "";
+              for (let i = 0; i < bin.length; i++) {
+                hex += bin.charCodeAt(i).toString(16).padStart(2, "0");
+              }
+              pdfAttachments.push({
+                dataUrl: jpegDataUrl,
+                hex,
+                width: w,
+                height: h,
+                name: file.name,
+                title: file.name.replace(/\.[^.]+$/, "")
+              });
+              added++;
+            } catch (err) {}
+            remaining--;
+            if (remaining === 0) {
+              renderPdfAttachmentsUI();
+              if (added > 0) {
+                showToast(`Added ${added} upload${added === 1 ? "" : "s"} to PDF (${pdfAttachments.length + 1} total pages)`);
+              }
+            }
+          };
+          img.onerror = () => {
+            remaining--;
+            if (remaining === 0) renderPdfAttachmentsUI();
+          };
+          img.src = String(reader.result || "");
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    if (btnAddAtt && inputPdfAtt) {
+      btnAddAtt.addEventListener("click", () => inputPdfAtt.click());
+    }
+    if (btnAddMoreAtt && inputPdfAtt) {
+      btnAddMoreAtt.addEventListener("click", () => inputPdfAtt.click());
+    }
+    if (inputPdfAtt) {
+      inputPdfAtt.addEventListener("change", (e) => {
+        if (e.target.files && e.target.files.length) {
+          processAttachmentFiles(e.target.files);
+          e.target.value = "";
+        }
+      });
+    }
+    if (btnClearAtt) {
+      btnClearAtt.addEventListener("click", () => {
+        pdfAttachments = [];
+        renderPdfAttachmentsUI();
+        showToast("Cleared additional PDF uploads");
       });
     }
 
