@@ -1435,6 +1435,30 @@ select option:disabled {
                   </label>
                 </div>
               </div>
+              <div id="shop-drawings-row" class="acc-item-row" style="flex-wrap: wrap; gap: 10px; margin-top: 8px;">
+                <div class="acc-item-info" style="min-width: 220px;">
+                  <label class="checkbox-label" style="font-size: 13.5px; color: var(--text-main);">
+                    <input type="checkbox" id="chk-shop-drawings" />
+                    <span class="acc-item-name">Included Digital and or Print Shop Drawings and if Requested PE Stamped with Calc Package</span>
+                  </label>
+                  <div class="acc-item-price" id="lbl-shop-drawings-status" style="margin-left: 22px;">
+                    Select preset or enter custom price ($ USD)
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <select id="select-shop-drawings-price" class="form-control" style="width: auto; min-width: 125px; padding: 6px 8px; font-weight: 700;">
+                    <option value="2350" selected>$2,350</option>
+                    <option value="2950">$2,950</option>
+                    <option value="3350">$3,350</option>
+                    <option value="custom">Custom</option>
+                  </select>
+                  <input type="number" id="input-shop-drawings-price" class="form-control" min="0" step="1" value="2350" style="width: 110px; padding: 6px 8px; font-weight: 700;" title="Editable price ($ USD)" />
+                  <label class="acc-opt-toggle" id="lbl-shop-drawings-opt" title="Show Digital/Print Shop Drawings & PE Stamped Calc Package as Optional (price if added without adding to room total)">
+                    <input type="checkbox" id="chk-shop-drawings-optional" />
+                    <span>Optional</span>
+                  </label>
+                </div>
+              </div>
               <div id="custom-items-list" style="margin-top: 10px;"></div>
             </div>
           </div>
@@ -9842,10 +9866,13 @@ window.PDFGenerator = (function () {
     includeCrestingFinials: false,
     crestingFinialsOptional: false,
 
-    // Custom Options (PE Stamped Drawings with Calc Package + Custom Line Items)
+    // Custom Options (PE Stamped Drawings with Calc Package + Shop Drawings + Custom Line Items)
     includePeDrawings: false,
     peDrawingsOptional: false,
     peDrawingsPrice: 1850,
+    includeShopDrawings: false,
+    shopDrawingsOptional: false,
+    shopDrawingsPrice: 2350,
     customItems: [],
     discountType: "percent",
     discountVal: 0,
@@ -10350,6 +10377,21 @@ window.PDFGenerator = (function () {
       });
     }
 
+    // Included Digital and or Print Shop Drawings and if Requested PE Stamped with Calc Package
+    const shopDrawingsPrice = Math.round(Math.max(0, Number(state.shopDrawingsPrice) || 0));
+    if (state.includeShopDrawings && !state.shopDrawingsOptional) {
+      accessoriesTotal += shopDrawingsPrice;
+      selectedAccessories.push({
+        id: "digital_print_shop_drawings",
+        category: "Custom Options",
+        name: "Included Digital and or Print Shop Drawings and if Requested PE Stamped with Calc Package",
+        qty: 1,
+        price: shopDrawingsPrice,
+        total: shopDrawingsPrice,
+        optional: false
+      });
+    }
+
     // 7. Custom Line Items (only non-optional items add to room total)
     let customItemsTotal = 0;
     state.customItems.forEach((item) => {
@@ -10442,6 +10484,16 @@ window.PDFGenerator = (function () {
         qtyText: "1 Package",
         unitText: fmtMoney(pePrice),
         total: pePrice
+      });
+    }
+    if (state.shopDrawingsOptional) {
+      optionalRoomOptions.push({
+        category: "Custom Option",
+        name: "Included Digital and or Print Shop Drawings and if Requested PE Stamped with Calc Package",
+        subtitle: "Digital / Print Shop Drawings & Optional PE Stamped Calc Package",
+        qtyText: "1 Package",
+        unitText: fmtMoney(shopDrawingsPrice),
+        total: shopDrawingsPrice
       });
     }
     state.customItems.forEach((it) => {
@@ -12720,6 +12772,40 @@ window.PDFGenerator = (function () {
       }
     }
 
+    // Sync Step 3 Custom Options: Included Digital/Print Shop Drawings & PE Stamped Calc Package
+    const shopRow = document.getElementById("shop-drawings-row");
+    const chkShop = document.getElementById("chk-shop-drawings");
+    const chkShopOpt = document.getElementById("chk-shop-drawings-optional");
+    const lblShopOpt = document.getElementById("lbl-shop-drawings-opt");
+    const selShop = document.getElementById("select-shop-drawings-price");
+    const inpShop = document.getElementById("input-shop-drawings-price");
+    const lblShopStatus = document.getElementById("lbl-shop-drawings-status");
+    const shopVal = Math.round(Math.max(0, Number(state.shopDrawingsPrice) || 0));
+    const shopInc = !!state.includeShopDrawings && !state.shopDrawingsOptional;
+    const shopOpt = !!state.shopDrawingsOptional;
+    if (chkShop) chkShop.checked = shopInc;
+    if (chkShopOpt) chkShopOpt.checked = shopOpt;
+    if (lblShopOpt) lblShopOpt.classList.toggle("active", shopOpt);
+    if (shopRow) {
+      shopRow.classList.toggle("selected", shopInc);
+      shopRow.classList.toggle("optional-item", shopOpt);
+    }
+    if (inpShop && document.activeElement !== inpShop) inpShop.value = shopVal;
+    if (selShop) {
+      selShop.value = ["2350", "2950", "3350"].includes(String(shopVal)) ? String(shopVal) : "custom";
+    }
+    if (lblShopStatus) {
+      if (shopInc) {
+        lblShopStatus.innerHTML = shopVal > 0
+          ? `<strong>Included in Quote Total: ${fmtMoney(shopVal)} USD</strong>`
+          : `<strong>Included in Quote ($0 USD)</strong>`;
+      } else if (shopOpt) {
+        lblShopStatus.innerHTML = `<strong style="color: #8f4f10;">Optional (not in total): +${fmtMoney(shopVal)} USD if added</strong>`;
+      } else {
+        lblShopStatus.textContent = `Preset ($2,350 / $2,950 / $3,350) or edit custom price ($ USD)`;
+      }
+    }
+
     // Sync Step 5 editable Room Weights (Aluminum Class 60, Glass Class 70) & ESC boxes
     const alumInput = document.getElementById("input-weight-aluminum");
     const glassInput = document.getElementById("input-weight-glass");
@@ -13134,6 +13220,9 @@ window.PDFGenerator = (function () {
       state.includePeDrawings = !!q.savedState.includePeDrawings;
       state.peDrawingsOptional = !!q.savedState.peDrawingsOptional;
       state.peDrawingsPrice = q.savedState.peDrawingsPrice !== undefined ? Number(q.savedState.peDrawingsPrice) : 1850;
+      state.includeShopDrawings = !!q.savedState.includeShopDrawings;
+      state.shopDrawingsOptional = !!q.savedState.shopDrawingsOptional;
+      state.shopDrawingsPrice = q.savedState.shopDrawingsPrice !== undefined ? Number(q.savedState.shopDrawingsPrice) : 2350;
       const c = q.customer || {};
       document.getElementById("cust-name").value = c.name || "";
       document.getElementById("cust-address").value = c.address || "";
@@ -13422,6 +13511,9 @@ window.PDFGenerator = (function () {
         state.includePeDrawings = false;
         state.peDrawingsOptional = false;
         state.peDrawingsPrice = 1850;
+        state.includeShopDrawings = false;
+        state.shopDrawingsOptional = false;
+        state.shopDrawingsPrice = 2350;
         state.customItems = [];
         state.discountType = "percent";
         state.discountVal = 0;
@@ -13745,6 +13837,9 @@ window.PDFGenerator = (function () {
       state.includePeDrawings = false;
       state.peDrawingsOptional = false;
       state.peDrawingsPrice = 1850;
+      state.includeShopDrawings = false;
+      state.shopDrawingsOptional = false;
+      state.shopDrawingsPrice = 2350;
       state.discountType = "percent";
       state.discountVal = 0;
       state.freight = 0;
@@ -13810,6 +13905,49 @@ window.PDFGenerator = (function () {
     if (inpPeDrawingsPrice) {
       inpPeDrawingsPrice.addEventListener("input", (e) => {
         state.peDrawingsPrice = Math.max(0, Number(e.target.value) || 0);
+        updateSummariesOnly();
+      });
+    }
+
+    // Step 3 Custom Options: Included Digital/Print Shop Drawings & PE Stamped Calc Package listeners
+    const chkShopDrawings = document.getElementById("chk-shop-drawings");
+    if (chkShopDrawings) {
+      chkShopDrawings.addEventListener("change", (e) => {
+        state.includeShopDrawings = e.target.checked;
+        if (state.includeShopDrawings) state.shopDrawingsOptional = false;
+        updateSummariesOnly();
+      });
+    }
+    const chkShopDrawingsOpt = document.getElementById("chk-shop-drawings-optional");
+    if (chkShopDrawingsOpt) {
+      chkShopDrawingsOpt.addEventListener("change", (e) => {
+        state.shopDrawingsOptional = e.target.checked;
+        if (state.shopDrawingsOptional) state.includeShopDrawings = false;
+        updateSummariesOnly();
+      });
+    }
+    const selShopDrawingsPrice = document.getElementById("select-shop-drawings-price");
+    if (selShopDrawingsPrice) {
+      selShopDrawingsPrice.addEventListener("change", (e) => {
+        const val = e.target.value;
+        if (val !== "custom") {
+          state.shopDrawingsPrice = Number(val) || 2350;
+          const inp = document.getElementById("input-shop-drawings-price");
+          if (inp) inp.value = state.shopDrawingsPrice;
+          updateSummariesOnly();
+        } else {
+          const inp = document.getElementById("input-shop-drawings-price");
+          if (inp) {
+            inp.focus();
+            inp.select();
+          }
+        }
+      });
+    }
+    const inpShopDrawingsPrice = document.getElementById("input-shop-drawings-price");
+    if (inpShopDrawingsPrice) {
+      inpShopDrawingsPrice.addEventListener("input", (e) => {
+        state.shopDrawingsPrice = Math.max(0, Number(e.target.value) || 0);
         updateSummariesOnly();
       });
     }
@@ -14390,6 +14528,9 @@ window.PDFGenerator = (function () {
                 includePeDrawings: false,
                 peDrawingsOptional: false,
                 peDrawingsPrice: 1850,
+                includeShopDrawings: false,
+                shopDrawingsOptional: false,
+                shopDrawingsPrice: 2350,
                 customItems: [],
                 discountType: "percent",
                 discountVal: discountPct,
