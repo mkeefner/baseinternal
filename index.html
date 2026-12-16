@@ -1581,13 +1581,15 @@ select option:disabled {
               </div>
             </div>
 
-            <!-- Live 3D Interactive Render & 2D CAD Cross-Section -->
+            <!-- Live 3D Interactive Render, 2D CAD Cross-Section & Custom Image Upload -->
             <div class="diagram-container" style="padding: 12px 14px 14px;">
               <div style="width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; flex-wrap: wrap;">
-                <div class="pill-group" id="preview-mode-toggle" style="max-width: 290px;">
-                  <button type="button" class="pill-btn active" data-preview-mode="3d" style="padding: 5px 10px; font-size: 12px; min-width: 110px;">3D Interactive View</button>
-                  <button type="button" class="pill-btn" data-preview-mode="2d" style="padding: 5px 10px; font-size: 12px; min-width: 110px;">2D CAD Drawing</button>
+                <div class="pill-group" id="preview-mode-toggle" style="max-width: 100%;">
+                  <button type="button" class="pill-btn active" data-preview-mode="3d" style="padding: 5px 10px; font-size: 12px; min-width: 105px;">3D Interactive View</button>
+                  <button type="button" class="pill-btn" data-preview-mode="2d" style="padding: 5px 10px; font-size: 12px; min-width: 100px;">2D CAD Drawing</button>
+                  <button type="button" class="pill-btn" data-preview-mode="custom-img" style="padding: 5px 10px; font-size: 12px; min-width: 96px;">Upload Image</button>
                 </div>
+                <input type="file" id="input-upload-custom-image" accept="image/*" style="display: none;" />
                 <div id="controls-3d-bar" style="display: flex; align-items: center; gap: 5px; flex-wrap: wrap;">
                   <button type="button" class="btn btn-outline btn-sm" id="btn-3d-top" title="Top-Down View" style="padding: 3px 8px;">Top</button>
                   <button type="button" class="btn btn-outline btn-sm" id="btn-3d-back" title="Back / 180° View" style="padding: 3px 8px;">Back</button>
@@ -1607,6 +1609,26 @@ select option:disabled {
               </div>
 
               <div class="diagram-svg-wrap" id="svg-profile-container" style="display: none;"></div>
+
+              <div id="custom-image-container" style="display: none; width: 100%; min-height: 240px; border: 1.5px dashed var(--border); border-radius: 8px; background: var(--bg-subtle); padding: 14px; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center;">
+                <div id="custom-image-empty" style="display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 24px 10px;">
+                  <div style="font-size: 13px; font-weight: 700; color: var(--primary);">Upload a Custom Drawing, Sketch, or Site Photo</div>
+                  <div style="font-size: 12px; color: var(--text-muted);">Supports JPG, PNG, WebP, or GIF</div>
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-trigger-upload-img">Choose Image File</button>
+                </div>
+                <div id="custom-image-preview-wrap" style="display: none; width: 100%; flex-direction: column; align-items: center; gap: 8px;">
+                  <img id="custom-image-preview" alt="Uploaded Custom Image" style="max-width: 100%; max-height: 225px; object-fit: contain; border-radius: 6px; background: #ffffff; border: 1px solid var(--border); padding: 4px;" />
+                  <div id="custom-image-filename" style="font-size: 11.5px; font-weight: 700; color: var(--primary);"></div>
+                  <div style="display: flex; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap;">
+                    <label class="checkbox-label" style="font-size: 12px;">
+                      <input type="checkbox" id="chk-use-custom-img-on-quote" checked />
+                      <span>Use on Quote Sheet &amp; PDF</span>
+                    </label>
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-change-custom-img">Change Image</button>
+                    <button type="button" class="btn btn-outline btn-sm" id="btn-remove-custom-img" style="color: var(--danger); border-color: #fecaca;">Remove</button>
+                  </div>
+                </div>
+              </div>
             </div>
 
             <!-- Room Specifications & Glazing Counts -->
@@ -9180,7 +9202,8 @@ window.PDFGenerator = (function () {
     drawText("ARCHITECTURAL PROFILE", diagX + diagW / 2, specTop + 11.5, 8, "F2", 19, 49, 92, "center");
 
     const cadMap = window.MODEL_CAD_IMAGES || {};
-    const cadEntry = cadMap[`${modelData.frameType}:${modelData.model}`];
+    const customImg = quoteState.customImage && quoteState.customImage.useOnQuote && quoteState.customImage.hex ? quoteState.customImage : null;
+    const cadEntry = customImg || cadMap[`${modelData.frameType}:${modelData.model}`];
     const hasCadImage = !!(cadEntry && cadEntry.hex);
 
     if (hasCadImage) {
@@ -9672,6 +9695,8 @@ window.PDFGenerator = (function () {
     scTaxRate: 7,
     notes: ""
   };
+
+  let uploadedCustomImage = null; // { dataUrl, hex, width, height, name, useOnQuote }
 
   const fmtMoney = PDFGen.formatMoney;
   const parseInches = PDFGen.parseFeetInchesToInches;
@@ -10354,6 +10379,7 @@ window.PDFGenerator = (function () {
       optionalRoomOptions,
       allOptionalItems,
       customItems: state.customItems,
+      customImage: uploadedCustomImage,
       notes: (document.getElementById("input-notes") && document.getElementById("input-notes").value) || "",
       specs,
       pricing: {
@@ -10826,9 +10852,23 @@ window.PDFGenerator = (function () {
     }
   }
 
-  // Render Official Model CAD Drawing (or fallback SVG Cross-Section Profile)
-  function buildArchitecturalSVG(quoteState) {
+  // Render Official Model CAD Drawing (or uploaded custom image / fallback SVG Cross-Section Profile)
+  function buildArchitecturalSVG(quoteState, allowCustomImage) {
     const { modelData, specs, includeClearspan } = quoteState;
+    if (allowCustomImage && quoteState.customImage && quoteState.customImage.useOnQuote && quoteState.customImage.dataUrl) {
+      return `
+        <div style="display: flex; flex-direction: column; align-items: center; justify-content: center; width: 100%; height: 100%; overflow: hidden; padding: 4px 6px; box-sizing: border-box;">
+          <img
+            src="${quoteState.customImage.dataUrl}"
+            alt="${quoteState.customImage.name || "Uploaded Custom Image"}"
+            style="max-width: 100%; max-height: calc(100% - 26px); min-height: 0; flex: 0 1 auto; width: auto; height: auto; object-fit: contain; border-radius: 4px; display: block;"
+          />
+          <div style="flex: 0 0 auto; font-size: 11px; font-weight: 700; color: var(--primary); margin-top: 4px; line-height: 1.25; text-align: center; max-width: 100%;">
+            ${modelData.frameType} ${modelData.model}  •  Proj: ${modelData.projection}  •  Length: ${specs.lengthOnly} (${quoteState.bays} Bays)
+          </div>
+        </div>
+      `;
+    }
     const cadMap = window.MODEL_CAD_IMAGES || {};
     const cadKey = `${modelData.frameType}:${modelData.model}`;
     const cadEntry = cadMap[cadKey];
@@ -12035,7 +12075,7 @@ window.PDFGenerator = (function () {
           <div class="quote-box-title">Architectural Cross-Section Profile</div>
           <div class="quote-box-content" style="flex: 1; display: flex; align-items: center; justify-content: center; padding: 8px 10px; overflow: hidden;">
             <div style="width: 100%; height: 195px; overflow: hidden;">
-              ${buildArchitecturalSVG(quoteState)}
+              ${buildArchitecturalSVG(quoteState, true)}
             </div>
           </div>
         </div>
@@ -14642,22 +14682,144 @@ window.PDFGenerator = (function () {
     });
 
 
-    // 3D / 2D Preview Toggle & Orbit Controls
+    // 3D / 2D / Custom Image Preview Toggle & Orbit Controls
     const previewToggle = document.getElementById("preview-mode-toggle");
+    const customImgInput = document.getElementById("input-upload-custom-image");
+
+    function setPreviewMode(mode) {
+      view3D.mode = mode;
+      if (previewToggle) {
+        previewToggle.querySelectorAll("[data-preview-mode]").forEach((b) => {
+          b.classList.toggle("active", b.getAttribute("data-preview-mode") === mode);
+        });
+      }
+      const wrap3d = document.getElementById("preview-3d-wrap");
+      const ctrl3d = document.getElementById("controls-3d-bar");
+      const svg2d = document.getElementById("svg-profile-container");
+      const customWrap = document.getElementById("custom-image-container");
+      if (wrap3d) wrap3d.style.display = mode === "3d" ? "block" : "none";
+      if (ctrl3d) ctrl3d.style.display = mode === "3d" ? "flex" : "none";
+      if (svg2d) svg2d.style.display = mode === "2d" ? "block" : "none";
+      if (customWrap) customWrap.style.display = mode === "custom-img" ? "flex" : "none";
+      if (mode === "3d" && view3D.lastQuoteState) {
+        render3DGreenhouse(view3D.lastQuoteState);
+      }
+    }
+
+    function refreshCustomImagePreviewUI() {
+      const emptyBox = document.getElementById("custom-image-empty");
+      const prevWrap = document.getElementById("custom-image-preview-wrap");
+      const prevImg = document.getElementById("custom-image-preview");
+      const nameEl = document.getElementById("custom-image-filename");
+      const useChk = document.getElementById("chk-use-custom-img-on-quote");
+      if (uploadedCustomImage && uploadedCustomImage.dataUrl) {
+        if (emptyBox) emptyBox.style.display = "none";
+        if (prevWrap) prevWrap.style.display = "flex";
+        if (prevImg) prevImg.src = uploadedCustomImage.dataUrl;
+        if (nameEl) nameEl.textContent = uploadedCustomImage.name || "Uploaded Image";
+        if (useChk) useChk.checked = !!uploadedCustomImage.useOnQuote;
+      } else {
+        if (emptyBox) emptyBox.style.display = "flex";
+        if (prevWrap) prevWrap.style.display = "none";
+        if (prevImg) prevImg.src = "";
+        if (nameEl) nameEl.textContent = "";
+      }
+    }
+
     if (previewToggle) {
       previewToggle.querySelectorAll("[data-preview-mode]").forEach((btn) => {
         btn.addEventListener("click", () => {
           const mode = btn.getAttribute("data-preview-mode");
-          view3D.mode = mode;
-          previewToggle.querySelectorAll("[data-preview-mode]").forEach((b) => b.classList.remove("active"));
-          btn.classList.add("active");
-          document.getElementById("preview-3d-wrap").style.display = mode === "3d" ? "block" : "none";
-          document.getElementById("controls-3d-bar").style.display = mode === "3d" ? "flex" : "none";
-          document.getElementById("svg-profile-container").style.display = mode === "2d" ? "block" : "none";
-          if (mode === "3d" && view3D.lastQuoteState) {
-            render3DGreenhouse(view3D.lastQuoteState);
+          setPreviewMode(mode);
+          if (mode === "custom-img" && !uploadedCustomImage && customImgInput) {
+            customImgInput.click();
           }
         });
+      });
+    }
+
+    const btnTriggerUploadImg = document.getElementById("btn-trigger-upload-img");
+    if (btnTriggerUploadImg && customImgInput) {
+      btnTriggerUploadImg.addEventListener("click", () => customImgInput.click());
+    }
+    const btnChangeCustomImg = document.getElementById("btn-change-custom-img");
+    if (btnChangeCustomImg && customImgInput) {
+      btnChangeCustomImg.addEventListener("click", () => customImgInput.click());
+    }
+    const btnRemoveCustomImg = document.getElementById("btn-remove-custom-img");
+    if (btnRemoveCustomImg) {
+      btnRemoveCustomImg.addEventListener("click", () => {
+        uploadedCustomImage = null;
+        if (customImgInput) customImgInput.value = "";
+        refreshCustomImagePreviewUI();
+        updateSummariesOnly();
+        showToast("Removed uploaded image");
+      });
+    }
+    const chkUseCustomImg = document.getElementById("chk-use-custom-img-on-quote");
+    if (chkUseCustomImg) {
+      chkUseCustomImg.addEventListener("change", (e) => {
+        if (uploadedCustomImage) {
+          uploadedCustomImage.useOnQuote = e.target.checked;
+          updateSummariesOnly();
+        }
+      });
+    }
+
+    if (customImgInput) {
+      customImgInput.addEventListener("change", (e) => {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            try {
+              const maxSide = 1000;
+              let w = img.naturalWidth || img.width || 600;
+              let h = img.naturalHeight || img.height || 400;
+              const scale = Math.min(1, maxSide / Math.max(w, h));
+              w = Math.max(1, Math.round(w * scale));
+              h = Math.max(1, Math.round(h * scale));
+              const c = document.createElement("canvas");
+              c.width = w;
+              c.height = h;
+              const cx = c.getContext("2d");
+              cx.fillStyle = "#ffffff";
+              cx.fillRect(0, 0, w, h);
+              cx.drawImage(img, 0, 0, w, h);
+              const jpegDataUrl = c.toDataURL("image/jpeg", 0.86);
+              const b64 = jpegDataUrl.split(",")[1] || "";
+              const bin = atob(b64);
+              let hex = "";
+              for (let i = 0; i < bin.length; i++) {
+                hex += bin.charCodeAt(i).toString(16).padStart(2, "0");
+              }
+              uploadedCustomImage = {
+                dataUrl: jpegDataUrl,
+                hex,
+                width: w,
+                height: h,
+                name: file.name,
+                useOnQuote: true
+              };
+              setPreviewMode("custom-img");
+              refreshCustomImagePreviewUI();
+              updateSummariesOnly();
+              showToast(`Uploaded image: ${file.name}`);
+            } catch (err) {
+              showToast("Could not process image file.");
+            } finally {
+              e.target.value = "";
+            }
+          };
+          img.onerror = () => {
+            showToast("Invalid image file.");
+            e.target.value = "";
+          };
+          img.src = String(reader.result || "");
+        };
+        reader.readAsDataURL(file);
       });
     }
 
