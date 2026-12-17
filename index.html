@@ -1808,6 +1808,9 @@ select option:disabled {
             + Add Uploads to PDF (<span id="pdf-attachments-count">0</span>)
           </button>
           <input type="file" id="input-pdf-attachments" accept="image/*" multiple style="display: none;" />
+          <button type="button" class="btn btn-outline" id="btn-toggle-sales-order" style="border-color: var(--primary); color: var(--primary); font-weight: 700;" title="Convert this quote into a full Florian Sales Order with financial summary, lead time, and full Terms & Conditions">
+            Convert to Sales Order
+          </button>
           <button type="button" class="btn btn-accent" id="btn-toggle-edit-sheet">
             Edit Sheet Text
           </button>
@@ -1820,11 +1823,17 @@ select option:disabled {
           <button type="button" class="btn btn-outline" id="btn-duplicate-quote-preview" title="Create a duplicate copy of this quote with a brand-new Quote #">
             Duplicate as New Quote #
           </button>
-          <button type="button" class="btn btn-outline" id="btn-browser-print">
-            Print / Browser PDF
+          <button type="button" class="btn btn-outline" id="btn-browser-print" title="Print or save the full quote breakdown exactly as displayed">
+            Print or PDF Full Quote
           </button>
-          <button type="button" class="btn btn-primary" id="btn-download-pdf-preview">
-            Download PDF File (.pdf)
+          <button type="button" class="btn btn-primary" id="btn-download-pdf-preview" title="Download compact 1-page Quick Quote PDF">
+            PDF for Quick Quote
+          </button>
+          <button type="button" class="btn btn-primary" id="btn-sales-order-pdf" style="display: none;" title="Save the Full Sales Order pages as PDF exactly as displayed">
+            Save Sales Order as PDF (As Displayed)
+          </button>
+          <button type="button" class="btn btn-outline" id="btn-sales-order-print" style="display: none;" title="Print the Full Sales Order pages exactly as displayed">
+            Print Sales Order (As Displayed)
           </button>
         </div>
       </div>
@@ -1832,6 +1841,22 @@ select option:disabled {
       <div id="active-quote-banner-preview" class="no-print" style="display: none; max-width: 900px; margin: 0 auto 12px; padding: 8px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 600; background: #e8f1fb; border: 1px solid #bfd6f2; color: var(--primary); align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
         <span id="active-quote-banner-preview-text">Editing Saved Quote</span>
         <span id="sheet-autosave-status" style="font-size: 11.5px; color: #166534; font-weight: 700;"></span>
+      </div>
+
+      <div id="sales-order-controls-bar" class="no-print" style="display: none; max-width: 900px; margin: 0 auto 12px; padding: 10px 14px; border-radius: 8px; background: #eef6f0; border: 1px solid #b7dfc2; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;">
+        <div style="font-size: 12.5px; font-weight: 700; color: #14532d;">
+          Full Sales Order Mode Active — Includes Sales Order Financial Summary, Face Terms &amp; Full Terms &amp; Conditions (Sections 1–18)
+        </div>
+        <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+          <label style="font-size: 12px; font-weight: 600; color: var(--text-main); display: flex; align-items: center; gap: 6px;">
+            Lead Time:
+            <input type="text" id="input-so-lead-time" class="form-control" value="12-15 weeks" style="width: 120px; padding: 4px 8px; font-size: 12px; font-weight: 700; background: #fef08a;" />
+          </label>
+          <label style="font-size: 12px; font-weight: 600; color: var(--text-main); display: flex; align-items: center; gap: 6px;">
+            Est. Installer Labor ($ USD):
+            <input type="text" id="input-so-est-labor" class="form-control" placeholder="e.g. 22,320.00" style="width: 120px; padding: 4px 8px; font-size: 12px;" />
+          </label>
+        </div>
       </div>
 
       <div id="sheet-edit-mode-banner" class="no-print" style="display: none; max-width: 900px; margin: 0 auto 14px; padding: 10px 16px; border-radius: 8px; font-size: 12.5px; font-weight: 600; background: #fdf4e7; border: 1px solid #f0cfa4; color: #8f4f10;">
@@ -9049,6 +9074,50 @@ window.MODEL_CAD_IMAGES = {"Geneva:BWS-CG11": {"path": "images/Geneva/BWS-CG11.j
 // Pure JavaScript Vector PDF 1.4 Generator for Greenhouse & Sunroom Quotes
 // Generates a crisp, downloadable multi-section vector PDF with zero external dependencies.
 
+// Verbatim Florian Sales Order Face Terms & Full Terms and Conditions (Sections 1-18)
+window.FLORIAN_SALES_ORDER_TERMS = {
+  disclaimer: "PRICES DO NOT INCLUDE INSTALLATION, FREIGHT (unless included above), UNLOADING OF FREIGHT, TAXES (except SC sales tax when applicable), SHOP DRAWINGS (unless specifically included above), PERMITS, BONDING, SITE PREPARATION, FLASHINGS, CAULK, ANCHORS, MASONRY, ELECTRIC WIRING AND HOOKUPS, PLUMBING AND DUCTING, FINAL CLEANING/WASHING, AND ANY OTHER ACCESSORIES/SERVICES NOT SHOWN OR ITEMIZED ABOVE. PRICES ARE SUBJECT TO CHANGE WITHOUT NOTICE PRIOR TO FLORIAN'S ACCEPTANCE OF OFFER. CHECK LOCAL BUILDING CODES PRIOR TO ORDERING. NOT RESPONSIBLE FOR TYPOGRAPHICAL ERRORS.",
+  reviewAndDeposit: 'Please review the terms and specifications within this "Sales Order" and call the above listed salesperson with any modifications or changes. If the above described system meets to your satisfaction, please sign this Sales Order below and return it to us as soon as possible together with your payment of the above Deposit Amount. Payment may be made by major credit card (please include your account information below), cashier\'s check, money order, or certified check. This Deposit payment constitutes full and final settlement of the allocation of primary raw materials and any credit card remittance is not cancelable. By executing this Sales Agreement and including your credit card information below, you hereby authorize that your credit card be charged the Deposit Amount. Upon our receipt and acceptance of your order and deposit, we will send you an order acknowledgment and confirmation. The balance of the Purchase Price due shall be due COD but arrangements may be made to pay prior to shipping pursuant to terms provided by Florian in order to avoid additional COD charges.',
+  shopDrawingsApproval: "Shop Drawings prepared by Florian must be returned within one week with any changes. Unless otherwise indicated in writing, Drawings as modified by any changes received and drawings not returned within one week, will be deemed to have been finally approved by CUSTOMER. Any changes following final approval will require a change order and subject the CUSTOMER to additional costs.",
+  irrevocableOffer: 'This document constitutes an offer from CUSTOMER to FLORIAN SOLAR PRODUCTS L.L.C. ("Florian") upon the terms stated herein which shall be irrevocable for a term of ten (10) days. CUSTOMER and Florian shall be fully bound by all terms of the Sales Order upon acceptance of CUSTOMER\'s offer by Florian within the ten (10) day offer period pursuant to the terms herein.',
+  entireAgreement: "THE TERMS AND CONDITIONS APPEARING ON THE FACE AND THE REVERSE SIDE OF (OR OTHERWISE ATTACHED TO) THIS SALES ORDER CORRECTLY SET FORTH THE ENTIRE AGREEMENT BETWEEN THE PARTIES. THE TERMS AND CONDITIONS CONTAINED ON THE REVERSE SIDE OF THIS SALES ORDER INCLUDE LIMITATIONS OF WARRANTY, EXCLUSION OF CONSEQUENTIAL AND OTHER SPECIAL DAMAGES AND OTHER LIMITATIONS OF LIABILITY. CUSTOMER ACKNOWLEDGES BY ITS SIGNATURE THAT IT HAS READ THIS SALES ORDER, UNDERSTANDS IT AND IT CONSTITUTES THE ENTIRE SALES ORDER, UNDERSTANDINGS AND REPRESENTATIONS EXPRESS OR IMPLIED BETWEEN CUSTOMER AND FLORIAN SOLAR PRODUCTS, L.L.C. WITH RESPECT TO THE GOODS AND SERVICES FURNISHED OR TO BE FURNISHED HEREUNDER AND THAT EXCEPT AS OTHERWISE PROVIDED HEREIN THIS SUPERSEDES ALL PRIOR COMMUNICATIONS BETWEEN THE PARTIES INCLUDING ALL ORAL AND WRITTEN PROPOSALS. BY EXECUTING THIS SALES ORDER, THE UNDERSIGNED ACKNOWLEDGES THAT HE OR SHE HAS READ AND UNDERSTANDS THIS SALES ORDER AND CERTIFIES THAT HE OR SHE IS AUTHORIZED TO EXECUTE THIS SALES ORDER ON BEHALF OF CUSTOMER.",
+  termsIntro: "The following terms and conditions are specifically incorporated into the Purchase Order (on the reverse side or otherwise attached hereto) and are made a part thereof by reference:",
+  glassSchedule: [
+    ["Up to 5 years", "None"],
+    ["6 to 10 years", "50% of prevailing retail price"],
+    ["11 to 20 years", "60% of prevailing retail price"],
+    ["Lifetime or 40 years", "70% of prevailing retail price"]
+  ],
+  page1Sections: [
+    { heading: "1. ACCEPTANCE OF SALES ORDER.", body: 'The Sales Order ("Agreement") may only be accepted by Florian by written confirmation or by performance in accordance with its terms. Written confirmation in the form of an "Order Acknowledgement" shall be deemed effective upon electronic transmittal to the CUSTOMER or upon mailing via United States mail service to the CUSTOMER at the CUSTOMER\'s address set forth on the reverse side.' },
+    { heading: "2. MANUFACTURE.", body: 'Upon acceptance of the Sales Order, Florian agrees to provide, fabricate, finish, and package the goods and services (the "Goods" and "Services") as itemized and specified on the Purchase Order and in accordance with the plans (the "Shop Drawings") provided and/or approved by CUSTOMER. Unless specified to the contrary, CUSTOMER shall provide its own Shop Drawings which upon receipt shall be incorporated by reference into this Sales Order and the definition of Florian\'s Goods and Services to be provided under the Sales Order. If Florian is to provide Shop Drawings, CUSTOMER\'S changes to Shop Drawings must be received by Florian within one week of CUSTOMER having received such drawings from Florian or they shall automatically be deemed approved. Shop Drawings which incorporate the CUSTOMER\'S changes shall be deemed approved with such changes unless CUSTOMER indicates otherwise in writing at the time the changes are furnished by CUSTOMER.' },
+    { heading: "3. CHANGE ORDERS.", body: 'Changes in the Sales Order ("Change Orders") which modify any terms including but not limited to the properties, dimensions, functions, quantities, plans, or specifications of the Goods and Services as well as the quantity or terms of shipment or delivery shall only be done in writing by a Change Order signed by both parties. Any Change Orders issued by the CUSTOMER after approval of the Shop Drawings shall incur additional costs in addition to the changes in price associated with a change in specifications.' },
+    { heading: "4. TAXES.", body: "Exclusive of Florian's property and income tax, CUSTOMER shall pay all taxes imposed by federal, state or local government or tax authority, which become payable by reason of sale, delivery or use of the Goods and Services after delivery. Except when required by law, CUSTOMER shall be responsible for filing and returning all taxes. When required by law, Florian shall add such taxes to the price of the Goods and Services." },
+    { heading: "5. DELIVERY.", body: "Unless otherwise stated in the Sales Order, delivery shall be F.O.B. South Carolina. Florian shall select mode of transportation unless otherwise specified. Title shall pass to CUSTOMER free and clear of any liens upon shipment from Florian's manufacturing facility. Risk of loss shall run with the carrier and the CUSTOMER." },
+    { heading: "6. INSTALLATION.", body: "Florian does not engage or participate in the installation of any of its Goods and Services and makes no warranties or representations as to any installer of Florian products. All installers, including Florian Dealers, are independent contractors and are not subject to any control or oversight by Florian with respect to the installation of Florian Products. In the event of an installation defect with respect to the Goods and Services, CUSTOMER's sole recourse will be to proceed against the installer and not Florian. To the extent that Florian has or will furnish the names of known installers of Florian products in your area, be it known that Florian has not investigated the background of any such installer or reviewed his or her quality of work. Florian strongly encourages the CUSTOMER to investigate and seek references before engaging the services of any installer representing his or her ability to install Florian products." },
+    { heading: "7. FORCE MAJEURE.", body: 'Timely performance of an obligation of Florian hereunder may be excused for a reasonable period due to Force Majeure events beyond the control of Florian. Force Majeure events deemed beyond the control of Florian include, but are not limited to, labor strikes, terrorist acts, fires, storms, hurricanes, or similar Acts of God or natural disasters ("Force Majeure").' },
+    { heading: "8. WARRANTIES.", body: "CUSTOMER acknowledges and agrees to the following Warranties:" },
+    { heading: "a. Anodized Finish - Lifetime or Forty-Year Limited Warranty:", body: 'Florian warrants the Greenhouse anodized finish against surface damage from wear or normal weathering and use for the life of the CUSTOMER (or in the event that the CUSTOMER is not an individual for a term of forty (40) years) (the "Life Term"). In the event of surface damage from wear or normal weathering and use within the Life Term as a result of a defect in manufacturing, materials, or workmanship, Florian, at its option, will: (1) provide the appropriate replacement parts to the Florian dealer you specify - installation labor is not included; or (2) provide a factory authorized repair to the existing product at no cost to you; or (3) refund the purchase price or the retailer\'s/dealer\'s price at the time of the original purchase, whichever is less.' },
+    { heading: "b. Baked-On Enamel Finish - Five (5) Year Limited Warranty:", body: 'Florian warrants "baked-on" enamel finishes against damage due to normal weathering and use for five (5) years. In the event of damage to "baked-on" enamel finish as a result of a defect in manufacturing, materials, or workmanship, Florian at its option, will: (1) provide the appropriate replacement parts to the Florian dealer you specify - installation labor is not included; or (2) provide a factory authorized repair to the existing product at no cost to you; or (3) refund the purchase price or the retailer\'s/dealer\'s price at the time of the original purchase, whichever is less. Such replacement parts and repairs are warranted for the remainder of the original warranty period.' },
+    { heading: "c. Glass - Lifetime Limited Warranty:", body: 'Florian warrants its "A" rated factory insulated glass to be hermetically sealed to protect against condensation or the accumulation of debris between panes subject to the schedule below:', hasGlassTable: true },
+    { heading: "d. General Conditions and Exclusions:", body: "The limited warranty set forth in this document is the only express warranty (whether written or oral) applicable to Florian products, and no one is authorized to modify or expand this limited warranty. All warranty claims must be made within the applicable warranty period. FLORIAN DISCLAIMS ALL IMPLIED WARRANTIES INCLUDING MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE. FLORIAN EXCLUDES AND WILL NOT PAY FOR INCIDENTAL OR CONSEQUENTIAL DAMAGES AND ITS LIABILITY WILL IN ALL INSTANCES BE LIMITED TO REPAIR OR REPLACEMENT OR REFUND OF THE ACTUAL PURCHASE PRICE OF THE DEFECTIVE PRODUCT. Some states do not allow the exclusion or limitation of incidental or consequential damages or disclaimer of an implied warranty, so the above limitations or exclusions may not apply to you. This limited warranty is only applicable in the U.S.A. This limited warranty gives you specific legal rights, and you may also have other rights which may vary from state to state. Florian's warranty extends only to the CUSTOMER and may not be assigned, assumed, or enforced by any other person, including, but not limited to, subsequent owners." }
+  ],
+  page2Sections: [
+    { heading: "e. What is NOT covered by this limited warranty - Accessories & Parts not produced by FLORIAN:", body: "The only warranties applying to accessory parts and parts not produced by FLORIAN, including but not limited to Blowers, Fans, Windows, Doors, Shades, Heaters, or Installation Parts, are those offered by the original producer of that product. Product failure or damage due to improper installation or modification including: Adjustments or corrections due to improper installation; Failures due to product modification; and units improperly assembled by others. Damage caused by the following: Damage due to improper installation, use or maintenance including, but not limited to, failure to follow installation, operating and maintenance instructions prescribed in the installation and/or operating manual; Damage due to repair by other than service representatives approved by Florian and acting in accordance with Florian's service bulletins; Damage due to use of parts which do not meet standard specifications; Damage due to exposure to conditions beyond published performance specifications; Damage to the product caused by water infiltration other than as a result of a defect in manufacturing, materials, or workmanship; Damage due to condensation; Damage to glass caused by others; Damage to metal surfaces caused by brickwash, chemicals or airborne pollutants, such as salt or acid rain; Damage that occurs during delivery by others; Damage caused by accidents or acts of God; and Damage as a result of normal wear and tear. Additional items excluded from this limited warranty: Labor and other costs related to the removal and disposal of defective product; Products not manufactured by Florian; Slight glass curvature; minor scratches or other imperfections in the glass that do not impair structural integrity or significantly obscure normal vision; Tarnish or corrosion to hardware finishes; Service trips to provide instruction on product use; and Applicable taxes and freight." },
+    { heading: "f. How to make a warranty claim:", body: "All warranty claims must be made in writing and originated on Florian's form, which forms shall be supplied upon request, and include a copy of the original purchase contract. In the event CUSTOMER has purchased through a Dealer, all such warranty claims must be processed by that Dealer who has primary responsibility under Florian's warranty. All warranty claims must be filed within 30 days of the alleged failure. CUSTOMER is responsible for shipping any allegedly defective part to Dealer or Florian for inspection if requested." },
+    { heading: "9. LIMITATION OF ACTION.", body: "Florian's liability for damages to CUSTOMER for any cause whatsoever, and regardless of the form of action, whether in contract or in tort including but not limited to negligence, shall be limited to the total price paid for the Goods and Services. No action, regardless of the form may be brought more than one (1) year after the cause of action arises." },
+    { heading: "10. CONSEQUENTIAL DAMAGES.", body: "FLORIAN WILL NOT BE LIABLE: (a) FOR PERSONAL INJURY OR PROPERTY DAMAGE EXCEPT PERSONAL INJURY OR PROPERTY DAMAGE CAUSED BY FLORIAN'S NEGLIGENCE; (b) FOR LOSS OF PROFITS OR INDIRECT, INCIDENTAL, SPECIAL OR CONSEQUENTIAL DAMAGES EVEN IF FLORIAN HAS BEEN ADVISED OF THE POSSIBILITY OF SUCH DAMAGES; (c) FOR ANY DAMAGES (REGARDLESS OF THEIR NATURE) CAUSED WHOLLY OR IN PART BY CUSTOMER'S NEGLIGENCE OR FAILURE TO FULFILL ITS RESPONSIBILITIES HEREIN; OR (d) FOR ANY CLAIM AGAINST THE CUSTOMER BY ANY THIRD PARTY. FLORIAN SHALL NOT BE LIABLE FOR ANY DELAY OR FAILURE TO PERFORM ITS OBLIGATIONS HEREUNDER DUE TO ANY CAUSE BEYOND ITS REASONABLE CONTROL." },
+    { heading: "11. ACCEPTANCE OF GOODS.", body: "Upon receipt of the Goods, CUSTOMER shall return to Florian a written statement acknowledging such receipt which shall be enclosed with the shipment. Unless CUSTOMER immediately notifies Florian of any defects or deficiencies in the Goods in writing on such statement within ten (10) days of receipt, such statement or the failure to return such statement within ten (10) days shall constitute the CUSTOMER's acknowledgement that such Goods are in good condition and repair and is satisfactory in all respects for all purposes. CUSTOMER shall not be entitled to deduct from the Purchase Price the amount of any claim asserted by CUSTOMER against Florian unless such claim shall have been allowed by Florian in writing." },
+    { heading: "12. INDEMNITY.", body: 'CUSTOMER shall defend, indemnify and hold Florian harmless from any and all claims, actions, losses, damages (including reasonable attorney\'s fees), obligations, liabilities and liens (including, without limitation any of the foregoing arising or imposed in connection with latent or other defects or under the doctrine of "strict liability"), arising out of the purchase, installation, possession, operation, condition, return or use of the Goods and Services, or by operation of law, as a result of the CUSTOMER\'s negligence, intentional misconduct or misuse, or as a result of the negligence, misconduct, or misuse of the Goods and Services by its employees, agents, and contractors (including its installers).' },
+    { heading: "13. DEFAULT.", body: "CUSTOMER shall be in default under this Sales Order if CUSTOMER: (a) Fails to make any payment hereunder to Florian when due; or (b) Breaches any other term, provision or condition contained in this Sales Order; or (c) is declared to be in default under any other agreement between CUSTOMER and Florian; and (d) in any of the foregoing cases set out in (a), (b), or (c), CUSTOMER fails to cure any said breach or default within ten (10) days following written notice thereof from Florian." },
+    { heading: "14. REMEDIES.", body: "Upon Default, Florian shall have the right to cancel its obligations under this Sales Order. However, CUSTOMER agrees and acknowledges that the manufacture and provision of the Goods and Services is a custom job and that such Goods and Services are unlikely to be fit for use by another customer. As a result, upon the termination of the Sales Order due to the CUSTOMER's default, Florian shall be entitled to receive the full Purchase Price as its liquidated damages (and not as a penalty) plus all costs and reasonable attorneys' fees. The remedies of Florian stated in this Sales Order are not exclusive and are in addition to all other remedies of Florian at law in equity or stated elsewhere in this Sales Order or in any other agreement between CUSTOMER and Florian." },
+    { heading: "15. FORUM AND CHOICE OF LAW.", body: "CUSTOMER and Florian expressly submit to the jurisdiction of the State Courts of South Carolina, County of Georgetown, for resolution of any claim arising under the Purchase Order. This Purchase Order shall be construed in accordance with the laws of the State of South Carolina." },
+    { heading: "16. SEVERABILITY; CONFLICT; MERGER; WAIVER; HEADINGS.", body: "If any court of competent jurisdiction should hold that any covenant, term or condition in this Sales Order is unenforceable or void as a matter of law, the remainder of this Sales Order shall remain in full force and effect unless the essential purpose of the Sales Order is destroyed by the removal of the unenforceable or void covenant, term or condition, in which case this Sales Order shall be terminated and CUSTOMER shall pay Florian for the costs of work and services provided in the manufacture and furnishing of the Goods and Services rendered so far. If there is any inconsistency or conflict with the terms of any documents which have been executed, issued, or furnished in connection with purchase of the Goods and Services under the Sales Order, the terms of the Sales Order (including these terms incorporated therein) shall prevail. Except as otherwise expressly provided above, all prior agreements relative to the Goods and Services hereunder and communications between the parties, oral and written, are hereby merged into this Sales Order. To be effective any waiver of any right hereunder must be in writing and signed by the party against whom enforcement is sought. The headings used in this Sales Order are for convenience only and shall not be considered in construing or interpreting this Sales Order." },
+    { heading: "17. ASSIGNMENT.", body: "Florian shall be entitled to assign its rights and obligations under this Purchase Order with or without consent. However, Florian shall notify CUSTOMER of such assignment within a reasonable amount of time following such an occurrence. CUSTOMER shall not be able to assign its rights and obligations under this Sales Order without the express written consent of Florian." },
+    { heading: "18. MODIFICATION AND AMENDMENT OF SALES ORDER.", body: "Any changes or modifications to the form of this Sales Order must be done in writing and initialed by both parties. Following acceptance, this Sales Order may not be amended, modified or expanded except by a written document signed by the party against whom enforcement is sought, provided that with respect to Florian any such document must be executed by a Florian corporate officer at Florian's home office in Georgetown, South Carolina." }
+  ]
+};
+
 window.PDFGenerator = (function () {
   function escapePDFText(str) {
     if (str === null || str === undefined) return "";
@@ -9120,9 +9189,10 @@ window.PDFGenerator = (function () {
   }
 
   function generateQuotePDF(quoteState) {
-    const W = 612; // Letter width in pt (8.5in)
-    const H = 792; // Letter height in pt (11in)
-    const M = 34;  // Margin
+    const useLandscapePage1 = !!(quoteState && quoteState.isSalesOrder && quoteState.pdfOrientation === "landscape");
+    const W = useLandscapePage1 ? 792 : 612; // Letter width in pt
+    const H = useLandscapePage1 ? 612 : 792; // Letter height in pt
+    const M = useLandscapePage1 ? 26 : 34;   // Margin
     const contentW = W - M * 2;
 
     const ops = [];
@@ -9226,8 +9296,9 @@ window.PDFGenerator = (function () {
       drawText(pdfCompanyTagline, M + 12, 60, 8.2, "F1", 205, 222, 245);
     }
 
-    drawText("ROOM SPECIFICATION & PRICING QUOTE", W - M - 10, 42, 8.2, "F2", 251, 216, 168, "right");
-    drawText(`Quote #: ${pdfQuoteNumber}   |   Date: ${pdfQuoteDate}`, W - M - 12, 56, 8.5, "F1", 255, 255, 255, "right");
+    const isSalesOrder = !!quoteState.isSalesOrder;
+    drawText(isSalesOrder ? "OFFICIAL FLORIAN SALES ORDER" : "ROOM SPECIFICATION & PRICING QUOTE", W - M - 10, 42, 8.2, "F2", 251, 216, 168, "right");
+    drawText(`${isSalesOrder ? "Sales Order #" : "Quote #"}: ${pdfQuoteNumber}   |   Date: ${pdfQuoteDate}`, W - M - 12, 56, 8.5, "F1", 255, 255, 255, "right");
     if (pdfPreparedBy) {
       drawText(`Prepared By: ${pdfPreparedBy}`, W - M - 12, 67, 8, "F1", 205, 222, 245, "right");
     }
@@ -9628,11 +9699,32 @@ window.PDFGenerator = (function () {
     const summaryRows = [];
     if (useEditedTable) {
       if (ov.depositText) {
-        summaryRows.push({ label: "Materials Deposit (35%):", value: ov.depositText });
+        summaryRows.push({ label: isSalesOrder ? "Material Allocation (35%):" : "Materials Deposit (35%):", value: ov.depositText });
       }
       if (ov.remainingText) {
-        summaryRows.push({ label: "Remaining Balance (65%):", value: ov.remainingText });
+        summaryRows.push({ label: isSalesOrder ? "Balance Due (65%):" : "Remaining Balance (65%):", value: ov.remainingText });
       }
+    } else if (isSalesOrder) {
+      const matRetail = Math.round(
+        (pricing.roomSubtotal || 0) +
+        (pricing.glazingTotal || 0) +
+        (pricing.accessoriesTotal || 0) +
+        (pricing.customItemsTotal || 0)
+      );
+      const dep35 = Math.round(pricing.grandTotal * 0.35);
+      const bal65 = pricing.grandTotal - dep35;
+      summaryRows.push({ label: "Material Retail Cost:", value: formatMoney(matRetail) });
+      if (pricing.discountAmount > 0) {
+        summaryRows.push({ label: `Discount (${pricing.discountLabel}):`, value: "-" + formatMoney(pricing.discountAmount) });
+      }
+      const fZip = customer && customer.zip ? ` (${customer.zip})` : "";
+      summaryRows.push({ label: `**Freight Charges${fZip}:`, value: pricing.freightAmount > 0 ? formatMoney(pricing.freightAmount) : "N/A" });
+      if (pricing.escAmount > 0) {
+        summaryRows.push({ label: "ESC:", value: formatMoney(pricing.escAmount) });
+      }
+      summaryRows.push({ label: "Sales Tax:", value: pricing.taxAmount > 0 ? formatMoney(pricing.taxAmount) : "N/A" });
+      summaryRows.push({ label: "Material Allocation (35%):", value: formatMoney(dep35) });
+      summaryRows.push({ label: "Balance Due (65%):", value: formatMoney(bal65) });
     } else {
       summaryRows.push({ label: "Room Structure Subtotal:", value: formatMoney(pricing.roomSubtotal) });
       if (pricing.glazingTotal > 0) {
@@ -9659,23 +9751,35 @@ window.PDFGenerator = (function () {
       }
     }
 
+    const soLead = (quoteState.salesOrderLeadTime || "12-15 weeks").trim();
+    const rawLaborPdf = String(quoteState.salesOrderEstLabor || "").trim();
+    const hasLaborPdf = !!(rawLaborPdf && (parseFloat(rawLaborPdf.replace(/[^0-9.]/g, "")) || 0) > 0);
+    const soLaborStr = hasLaborPdf ? (rawLaborPdf.startsWith("$") ? rawLaborPdf : "$" + rawLaborPdf) : "";
+    const soTermsData = window.FLORIAN_SALES_ORDER_TERMS;
+    const defaultSalesOrderNotes = soTermsData
+      ? `ALL AMOUNTS ARE IN USD. **Due to fluctuating fuel cost, freight will be re-quoted prior to shipping.${hasLaborPdf ? ` *Estimated Labor Cost by sub-contractor (prepared site, non-union, non-prevailing wage): ${soLaborStr}, paid direct to installer (*Pricing Installer Dependent).` : ""} Lead time for fabrication: ${soLead} from approved Shop Drawings (1 week to return changes). ${soTermsData.disclaimer} ${soTermsData.irrevocableOffer} FULL SALES ORDER TERMS AND CONDITIONS (SECTIONS 1-18) ARE ATTACHED ON THE FOLLOWING PAGES.`
+      : "";
+
     const defaultNotes = (ov && ov.notesText)
       ? ov.notesText
-      : (notes && notes.trim()
-        ? `ALL AMOUNTS ARE IN USD. ${notes.trim()}`
-        : "ALL AMOUNTS ARE IN USD. DISCLAIMER: PRICE GIVEN EXCLUDES: INSTALLATION, FREIGHT, TAX, BOARDER BROKER, UNLOADING OF FREIGHT, PERMITS, BONDING, SITE PREPARATION, CAULK, ANCHORS, FLASHING, GUTTERS, DOWNSPOUTS, MASONRY, ARCHITECTURAL OR PE STAMPED DRAWINGS, ELECTRIC WIRING & HOOKUPS, PLUMBING & DUCTING, INTERIOR STAINING OR FINISHING OF WOOD BEAM/ TRIM, FINAL CLEANING/WASHING, AND ANY OTHER ACCESSORIES/SERVICES NOT SHOWN IN QUOTE. PRICES SUBJECT TO CHANGE WITHOUT NOTICE. CHECK LOCAL BUILDING CODES PRIOR TO ORDERING. QUOTE NOT TO BE COMBINED WITH ANY OTHER OFFERS. NOT RESPONSIBLE FOR TYPOGRAPHICAL MISTAKES OR ERRORS");
+      : (isSalesOrder && defaultSalesOrderNotes
+        ? defaultSalesOrderNotes
+        : (notes && notes.trim()
+          ? `ALL AMOUNTS ARE IN USD. ${notes.trim()}`
+          : "ALL AMOUNTS ARE IN USD. DISCLAIMER: PRICE GIVEN EXCLUDES: INSTALLATION, FREIGHT, TAX, BOARDER BROKER, UNLOADING OF FREIGHT, PERMITS, BONDING, SITE PREPARATION, CAULK, ANCHORS, FLASHING, GUTTERS, DOWNSPOUTS, MASONRY, ARCHITECTURAL OR PE STAMPED DRAWINGS, ELECTRIC WIRING & HOOKUPS, PLUMBING & DUCTING, INTERIOR STAINING OR FINISHING OF WOOD BEAM/ TRIM, FINAL CLEANING/WASHING, AND ANY OTHER ACCESSORIES/SERVICES NOT SHOWN IN QUOTE. PRICES SUBJECT TO CHANGE WITHOUT NOTICE. CHECK LOCAL BUILDING CODES PRIOR TO ORDERING. QUOTE NOT TO BE COMBINED WITH ANY OTHER OFFERS. NOT RESPONSIBLE FOR TYPOGRAPHICAL MISTAKES OR ERRORS"));
 
-    const noteFontSize = 6.0;
-    const noteLineH = 7.8;
+    const noteFontSize = isSalesOrder ? 5.6 : 6.0;
+    const noteLineH = isSalesOrder ? 7.2 : 7.8;
     const wrappedNotes = wrapText(defaultNotes, notesW - 16, noteFontSize, false);
-    const sumBoxH = summaryRows.length * 16 + 32;
+    const sumRowH = isSalesOrder && summaryRows.length > 5 ? 13.5 : 16;
+    const sumBoxH = summaryRows.length * sumRowH + 30;
     const neededNotesH = 22 + wrappedNotes.length * noteLineH + 6;
     const maxAvailNotesH = Math.max(76, (H - 50) - curY);
     const notesBoxH = Math.min(maxAvailNotesH, Math.max(76, sumBoxH, neededNotesH));
 
     fillAndStrokeRect(M, curY, notesW, notesBoxH, 248, 250, 253, 205, 217, 234, 0.8);
     fillRect(M, curY, notesW, 16, 227, 236, 248);
-    drawText("PROJECT NOTES & QUOTE TERMS", M + 10, curY + 11.5, 7.8, "F2", 19, 49, 92);
+    drawText(isSalesOrder ? "SALES ORDER TERMS, LEAD TIME & AGREEMENT" : "PROJECT NOTES & QUOTE TERMS", M + 10, curY + 11.5, 7.8, "F2", 19, 49, 92);
 
     const maxLinesFit = Math.max(1, Math.floor((notesBoxH - 22) / noteLineH));
     wrappedNotes.slice(0, maxLinesFit).forEach((line, i) => {
@@ -9685,18 +9789,18 @@ window.PDFGenerator = (function () {
     fillAndStrokeRect(totalsX, curY, totalsW, sumBoxH, 248, 250, 253, 205, 217, 234, 0.8);
 
     summaryRows.forEach((row, i) => {
-      const ry = curY + 13 + i * 16;
-      drawText(row.label, totalsX + 10, ry, 8, "F1", 71, 85, 105);
-      drawText(row.value, totalsX + totalsW - 10, ry, 8.2, "F2", 30, 41, 59, "right");
+      const ry = curY + 12 + i * sumRowH;
+      drawText(row.label, totalsX + 10, ry, isSalesOrder && summaryRows.length > 5 ? 7.4 : 8, "F1", 71, 85, 105);
+      drawText(row.value, totalsX + totalsW - 10, ry, isSalesOrder && summaryRows.length > 5 ? 7.6 : 8.2, "F2", 30, 41, 59, "right");
     });
 
     const pdfGrandTotalText = (ov && ov.grandTotalText)
       ? (/USD/i.test(ov.grandTotalText) ? ov.grandTotalText : `${ov.grandTotalText} USD`)
       : `${formatMoney(pricing.grandTotal)} USD`;
-    const grandY = curY + summaryRows.length * 16 + 4;
+    const grandY = curY + summaryRows.length * sumRowH + 2;
     fillRect(totalsX, grandY, totalsW, 28, 19, 49, 92);
-    drawText("TOTAL QUOTE (USD)", totalsX + 10, grandY + 18, 8.8, "F2", 251, 216, 168);
-    drawText(pdfGrandTotalText, totalsX + totalsW - 10, grandY + 18.5, 11.5, "F2", 255, 255, 255, "right");
+    drawText(isSalesOrder ? "PURCHASE PRICE (USD)" : "TOTAL QUOTE (USD)", totalsX + 10, grandY + 18, 8.6, "F2", 251, 216, 168);
+    drawText(pdfGrandTotalText, totalsX + totalsW - 10, grandY + 18.5, 11.2, "F2", 255, 255, 255, "right");
 
     // 6. FOOTER & SIGNATURE BLOCK
     const sigY = H - 38;
@@ -9717,6 +9821,242 @@ window.PDFGenerator = (function () {
       139,
       "right"
     );
+
+    if (useLandscapePage1) {
+      ops.length = 0;
+
+      // 1. LANDSCAPE HEADER BANNER
+      fillRect(M, 16, contentW, 42, 19, 49, 92);
+      fillRect(M, 55, contentW, 3, 217, 130, 43);
+      if (hasLogo) {
+        const logoH = 30;
+        const logoW = logoH * (window.FLORIAN_LOGO.width / window.FLORIAN_LOGO.height);
+        const logoX = M + 6;
+        const logoYTop = 21;
+        ops.push(`q ${logoW.toFixed(2)} 0 0 ${logoH.toFixed(2)} ${logoX.toFixed(2)} ${(H - logoYTop - logoH).toFixed(2)} cm /ImLogo Do Q`);
+        const textX = logoX + logoW + 10;
+        drawText(pdfCompanyName, textX, 32, 11.0, "F2", 255, 255, 255);
+        drawText(pdfCompanyTagline, textX, 43, 7.4, "F1", 205, 222, 245);
+        if (pdfCompanyContact) drawText(pdfCompanyContact, textX, 52, 7.0, "F1", 251, 216, 168);
+      } else {
+        drawText(pdfCompanyName, M + 12, 34, 13, "F2", 255, 255, 255);
+        drawText(pdfCompanyTagline, M + 12, 48, 8.2, "F1", 205, 222, 245);
+      }
+      drawText("OFFICIAL FLORIAN SALES ORDER", W - M - 10, 31, 9.2, "F2", 251, 216, 168, "right");
+      drawText(`Sales Order #: ${pdfQuoteNumber}   |   Date: ${pdfQuoteDate}`, W - M - 10, 43, 8.5, "F1", 255, 255, 255, "right");
+      if (pdfPreparedBy) drawText(`Prepared By: ${pdfPreparedBy}`, W - M - 10, 52, 7.6, "F1", 205, 222, 245, "right");
+
+      // 2. TOP 3-COLUMN BAND: CUSTOMER INFO | ROOM OVERVIEW | ARCHITECTURAL PROFILE
+      const topY = 63;
+      const topH = 70;
+      const gap = 8;
+      const c1W = Math.round(contentW * 0.35);
+      const c2W = Math.round(contentW * 0.35);
+      const c3W = contentW - c1W - c2W - gap * 2;
+      const c1X = M;
+      const c2X = c1X + c1W + gap;
+      const c3X = c2X + c2W + gap;
+
+      // Col 1: Customer Information
+      fillAndStrokeRect(c1X, topY, c1W, topH, 248, 250, 253, 205, 217, 234, 0.7);
+      fillRect(c1X, topY, c1W, 14, 227, 236, 248);
+      drawText("CUSTOMER INFORMATION", c1X + 8, topY + 10, 7.5, "F2", 19, 49, 92);
+      drawText("Name:", c1X + 8, topY + 25, 7.4, "F2", 82, 99, 122);
+      drawText(custName, c1X + 46, topY + 25, 8.0, "F2", 20, 33, 54);
+      drawText("Address:", c1X + 8, topY + 37, 7.4, "F2", 82, 99, 122);
+      drawText(custAddr, c1X + 46, topY + 37, 7.4, "F1", 30, 41, 59);
+      drawText("Location:", c1X + 8, topY + 49, 7.4, "F2", 82, 99, 122);
+      drawText(cityStateZip, c1X + 46, topY + 49, 7.4, "F1", 30, 41, 59);
+      drawText("Phone:", c1X + 8, topY + 61, 7.4, "F2", 82, 99, 122);
+      drawText(custPhone, c1X + 40, topY + 61, 7.3, "F1", 30, 41, 59);
+      drawText("Email:", c1X + 120, topY + 61, 7.4, "F2", 82, 99, 122);
+      drawText(custEmail, c1X + 148, topY + 61, 7.3, "F1", 30, 41, 59);
+
+      // Col 2: Configured Room Overview
+      fillAndStrokeRect(c2X, topY, c2W, topH, 248, 250, 253, 205, 217, 234, 0.7);
+      fillRect(c2X, topY, c2W, 14, 227, 236, 248);
+      drawText("CONFIGURED ROOM OVERVIEW", c2X + 8, topY + 10, 7.5, "F2", 19, 49, 92);
+      drawText("Frame / Model:", c2X + 8, topY + 25, 7.4, "F2", 82, 99, 122);
+      drawText(pdfFrameModel, c2X + 74, topY + 25, 8.2, "F2", 19, 49, 92);
+      drawText("Design / Pitch:", c2X + 8, topY + 37, 7.4, "F2", 82, 99, 122);
+      drawText(pdfDesignPitch, c2X + 74, topY + 37, 7.4, "F1", 30, 41, 59);
+      drawText("Eave / Wall:", c2X + 8, topY + 49, 7.4, "F2", 82, 99, 122);
+      drawText(pdfEaveWall, c2X + 74, topY + 49, 7.4, "F1", 30, 41, 59);
+      drawText("Bays / Gables:", c2X + 8, topY + 61, 7.4, "F2", 82, 99, 122);
+      drawText(`${pdfLengthBays} | ${pdfGables}`, c2X + 74, topY + 61, 7.4, "F2", 30, 41, 59);
+
+      // Col 3: Architectural Profile CAD Image
+      fillAndStrokeRect(c3X, topY, c3W, topH, 255, 255, 255, 205, 217, 234, 0.7);
+      fillRect(c3X, topY, c3W, 14, 227, 236, 248);
+      drawText("ARCHITECTURAL PROFILE", c3X + c3W / 2, topY + 10, 7.5, "F2", 19, 49, 92, "center");
+      if (hasCadImage) {
+        const maxW3 = c3W - 12;
+        const maxH3 = topH - 26;
+        const sc3 = Math.min(maxW3 / cadEntry.width, maxH3 / cadEntry.height);
+        const dw3 = cadEntry.width * sc3;
+        const dh3 = cadEntry.height * sc3;
+        const ix3 = c3X + (c3W - dw3) / 2;
+        const iy3 = topY + 16 + (maxH3 - dh3) / 2;
+        ops.push(`q ${dw3.toFixed(2)} 0 0 ${dh3.toFixed(2)} ${ix3.toFixed(2)} ${(H - iy3 - dh3).toFixed(2)} cm /ImCad Do Q`);
+      }
+      drawText(`${modelData.frameType} ${modelData.model} • ${modelData.projection}`, c3X + c3W / 2, topY + topH - 3.5, 6.4, "F2", 19, 49, 92, "center");
+
+      // 3. COMPACT 4-COLUMN ROOM DIMENSIONS & GLAZING SPECS
+      const spY = topY + topH + 6;
+      const spRowH = 12.5;
+      const spGrid = [
+        [specRows[0][0], specRows[0][1], specRows[0][2], specRows[0][3], specRows[4][0], specRows[4][1], specRows[4][2], specRows[4][3]],
+        [specRows[1][0], specRows[1][1], specRows[1][2], specRows[1][3], specRows[5][0], specRows[5][1], specRows[5][2], specRows[5][3]],
+        [specRows[2][0], specRows[2][1], specRows[2][2], specRows[2][3], specRows[6][0], specRows[6][1], specRows[6][2], specRows[6][3]],
+        [specRows[3][0], specRows[3][1], specRows[3][2], specRows[3][3], specRows[7][0], specRows[7][1], specRows[7][2], specRows[7][3]]
+      ];
+      const spH = 14 + spGrid.length * spRowH;
+      fillAndStrokeRect(M, spY, contentW, spH, 255, 255, 255, 205, 217, 234, 0.7);
+      fillRect(M, spY, contentW, 14, 19, 49, 92);
+      drawText("ROOM DIMENSIONS & GLAZING SPECIFICATIONS", M + 8, spY + 10, 7.4, "F2", 255, 255, 255);
+      const qColW = contentW / 4;
+      spGrid.forEach((row, rIdx) => {
+        const ry = spY + 14 + rIdx * spRowH;
+        if (rIdx % 2 === 1) fillRect(M + 1, ry, contentW - 2, spRowH, 243, 246, 250);
+        const ty = ry + 9;
+        for (let k = 0; k < 4; k++) {
+          const cx = M + k * qColW + 6;
+          drawText(row[k * 2] + ":", cx, ty, 6.8, "F2", 82, 99, 122);
+          drawText(row[k * 2 + 1], cx + 72, ty, 6.9, k >= 2 ? "F2" : "F1", 19, 49, 92);
+        }
+      });
+
+      // 4. ITEMIZED PRICING BREAKDOWN TABLE
+      let lY = spY + spH + 6;
+      fillRect(M, lY, contentW, 15, 19, 49, 92);
+      drawText("ITEMIZED PRICING BREAKDOWN (ALL AMOUNTS IN USD)", M + 8, lY + 10.5, 7.6, "F2", 255, 255, 255);
+      drawText("QTY / FORMULA", M + 420, lY + 10.5, 7.0, "F2", 205, 222, 245);
+      if (!useEditedTable) drawText("UNIT / RATE", M + 590, lY + 10.5, 7.0, "F2", 205, 222, 245, "right");
+      drawText("TOTAL (USD)", W - M - 8, lY + 10.5, 7.0, "F2", 255, 255, 255, "right");
+      lY += 15;
+
+      const maxTblH = 104;
+      const lRowH = Math.min(18, Math.max(11.5, Math.floor(maxTblH / Math.max(lineItems.length, 1))));
+      const lCompact = lRowH < 15.5;
+      lineItems.forEach((item, idx) => {
+        const bgR = item.isOptional ? 254 : (idx % 2 === 0 ? 255 : 245);
+        const bgG = item.isOptional ? 249 : (idx % 2 === 0 ? 255 : 248);
+        const bgB = item.isOptional ? 238 : (idx % 2 === 0 ? 255 : 252);
+        const totR = item.isOptional ? 143 : 19;
+        const totG = item.isOptional ? 79 : 49;
+        const totB = item.isOptional ? 16 : 92;
+        fillAndStrokeRect(M, lY, contentW, lRowH, bgR, bgG, bgB, 215, 226, 240, 0.45);
+        if (lCompact) {
+          drawText(item.title, M + 8, lY + lRowH * 0.72, 6.8, "F2", item.isOptional ? 143 : 20, item.isOptional ? 79 : 33, item.isOptional ? 16 : 54);
+          drawText(item.qtyText, M + 420, lY + lRowH * 0.72, 6.7, "F1", 51, 65, 85);
+          drawText(item.unitText, M + 590, lY + lRowH * 0.72, 6.7, "F1", 51, 65, 85, "right");
+          drawText(item.totalText, W - M - 8, lY + lRowH * 0.72, 7.2, "F2", totR, totG, totB, "right");
+        } else {
+          drawText(item.title, M + 8, lY + 7.8, 7.3, "F2", item.isOptional ? 143 : 20, item.isOptional ? 79 : 33, item.isOptional ? 16 : 54);
+          drawText(item.subtitle, M + 8, lY + 15.0, 6.1, "F1", 100, 116, 139);
+          drawText(item.qtyText, M + 420, lY + 11.5, 7.0, "F1", 51, 65, 85);
+          drawText(item.unitText, M + 590, lY + 11.5, 7.0, "F1", 51, 65, 85, "right");
+          drawText(item.totalText, W - M - 8, lY + 11.5, 7.6, "F2", totR, totG, totB, "right");
+        }
+        lY += lRowH;
+      });
+
+      // 5. SALES ORDER FINANCIAL SUMMARY BOX (MATCHING TAB 2 & UPLOADED SALES ORDER)
+      const finY = lY + 6;
+      const finH = 68;
+      const matRetail = Math.round(
+        (pricing.roomSubtotal || 0) + (pricing.glazingTotal || 0) + (pricing.accessoriesTotal || 0) + (pricing.customItemsTotal || 0)
+      );
+      const dep35Val = (ov && ov.depositText) ? ov.depositText : `${formatMoney(Math.round(pricing.grandTotal * 0.35))} USD`;
+      const bal65Val = (ov && ov.remainingText) ? ov.remainingText : `${formatMoney(pricing.grandTotal - Math.round(pricing.grandTotal * 0.35))} USD`;
+      const fZip = customer && customer.zip ? ` (${customer.zip})` : "";
+
+      fillAndStrokeRect(M, finY, contentW, finH, 248, 250, 253, 19, 49, 92, 0.9);
+      fillRect(M, finY, contentW, 14, 19, 49, 92);
+      drawText("SALES ORDER FINANCIAL SUMMARY (ALL AMOUNTS IN USD)", M + 8, finY + 10, 7.5, "F2", 255, 255, 255);
+
+      const fColW = contentW / 4;
+      const r1Y = finY + 25;
+      const r2Y = finY + 38;
+      drawText("Material Retail Cost:", M + 8, r1Y, 7.2, "F2", 82, 99, 122);
+      drawText(`${formatMoney(matRetail)} USD`, M + 96, r1Y, 8.0, "F2", 19, 49, 92);
+      drawText("Sales Tax:", M + fColW + 8, r1Y, 7.2, "F2", 82, 99, 122);
+      drawText(pricing.taxAmount > 0 ? `${formatMoney(pricing.taxAmount)} USD` : "N/A", M + fColW + 64, r1Y, 7.8, "F2", 20, 33, 54);
+      drawText("Purchase Price:", M + fColW * 2 + 8, r1Y, 7.2, "F2", 82, 99, 122);
+      drawText(pdfGrandTotalText, M + fColW * 2 + 78, r1Y, 8.6, "F2", 19, 49, 92);
+      drawText("Balance Due (65%):", M + fColW * 3 + 8, r1Y, 7.2, "F2", 82, 99, 122);
+      drawText(bal65Val, M + fColW * 3 + 92, r1Y, 8.0, "F2", 20, 33, 54);
+
+      drawText("Discount:", M + 8, r2Y, 7.2, "F2", 82, 99, 122);
+      drawText(pricing.discountAmount > 0 ? `${pricing.discountLabel} / -${formatMoney(pricing.discountAmount)}` : "N/A", M + 56, r2Y, 7.5, "F2", pricing.discountAmount > 0 ? 185 : 100, pricing.discountAmount > 0 ? 28 : 116, pricing.discountAmount > 0 ? 28 : 139);
+      drawText(`**Freight Charges${fZip}:`, M + fColW + 8, r2Y, 7.2, "F2", 82, 99, 122);
+      drawText(pricing.freightAmount > 0 ? `${formatMoney(pricing.freightAmount)} USD` : "N/A", M + fColW + 96, r2Y, 7.6, "F2", 20, 33, 54);
+      drawText("Material Allocation (35%):", M + fColW * 2 + 8, r2Y, 7.2, "F2", 82, 99, 122);
+      drawText(dep35Val, M + fColW * 2 + 114, r2Y, 8.0, "F2", 143, 79, 16);
+      drawText(pricing.escAmount > 0 ? "ESC:" : "Currency:", M + fColW * 3 + 8, r2Y, 7.2, "F2", 82, 99, 122);
+      drawText(pricing.escAmount > 0 ? `${formatMoney(pricing.escAmount)} USD` : "US Dollars (USD)", M + fColW * 3 + 56, r2Y, 7.6, "F2", 20, 33, 54);
+
+      drawLine(M + 6, finY + 44, W - M - 6, finY + 44, 205, 217, 234, 0.6);
+      drawText("**Due to fluctuating fuel cost, freight will be re-quoted prior to shipping", W / 2, finY + (hasLaborPdf ? 53.5 : 57.5), 7.2, "F2", 20, 33, 54, "center");
+      if (hasLaborPdf) {
+        drawText(`*Estimated Labor Cost by sub-contractor based on a prepared site, non-union, non-prevailing wage;  ${soLaborStr} , Paid direct to installer     *Pricing Installer Dependent`, W / 2, finY + 63.5, 7.1, "F2", 20, 33, 54, "center");
+      }
+
+      // 6. SALES ORDER FACE TERMS & YELLOW-HIGHLIGHTED LEAD TIME
+      const termsY = finY + finH + 6;
+      const sigBlockY = H - 34;
+      const termsH = Math.max(60, sigBlockY - termsY - 8);
+      fillAndStrokeRect(M, termsY, contentW, termsH, 255, 255, 255, 205, 217, 234, 0.7);
+      fillRect(M, termsY, contentW, 13, 227, 236, 248);
+      drawText("SALES ORDER TERMS, FABRICATION LEAD TIME & BINDING AGREEMENT (FULL TERMS & CONDITIONS ATTACHED ON PAGES 2-3)", M + 8, termsY + 9.2, 6.8, "F2", 19, 49, 92);
+
+      let ty1 = termsY + 21;
+      const tFs = 5.45;
+      const tLH = 6.75;
+      const tMaxW = contentW - 14;
+      if (soTermsData) {
+        const leadPre = "Florian's approximate lead time for fabrication is ";
+        const leadPost = " from the time Florian receives approved Shop Drawings (as defined on the reverse side)";
+        const preW = estimateTextWidth(leadPre, 6.8, true);
+        const midW = estimateTextWidth(soLead, 7.2, true) + 14;
+        const postW = estimateTextWidth(leadPost, 6.8, true);
+        const totalLeadW = preW + midW + postW;
+        const leadStartX = (W - totalLeadW) / 2;
+        fillRect(leadStartX + preW, ty1 - 7.2, midW, 9.5, 254, 240, 138); // Yellow highlight
+        drawText(leadPre, leadStartX, ty1, 6.8, "F2", 20, 33, 54);
+        drawText(soLead, leadStartX + preW + midW / 2, ty1, 7.2, "F2", 15, 23, 42, "center");
+        drawText(leadPost, leadStartX + preW + midW, ty1, 6.8, "F2", 20, 33, 54);
+        ty1 += 9.5;
+
+        const faceParas = (ov && ov.notesText)
+          ? [{ text: ov.notesText, bold: false }]
+          : [
+              { text: `ALL AMOUNTS ARE IN USD. ${soTermsData.disclaimer}`, bold: true },
+              { text: soTermsData.reviewAndDeposit, bold: false },
+              { text: `${soTermsData.shopDrawingsApproval} ${soTermsData.irrevocableOffer}`, bold: false },
+              { text: soTermsData.entireAgreement, bold: true }
+            ];
+        faceParas.forEach((p) => {
+          wrapText(p.text, tMaxW, tFs, p.bold).forEach((ln) => {
+            if (ty1 > termsY + termsH - 3) return;
+            drawText(ln, M + 7, ty1, tFs, p.bold ? "F2" : "F1", 30, 41, 59);
+            ty1 += tLH;
+          });
+          ty1 += 1.8;
+        });
+      }
+
+      // 7. DUAL ACCEPTANCE SIGNATURE BLOCK
+      drawLine(M, sigBlockY + 12, M + 215, sigBlockY + 12, 100, 116, 139, 0.8);
+      drawText("Customer Acceptance Signature / Authorized Rep", M, sigBlockY + 21, 7.0, "F2", 71, 85, 105);
+      drawLine(M + 230, sigBlockY + 12, M + 325, sigBlockY + 12, 100, 116, 139, 0.8);
+      drawText("Date", M + 230, sigBlockY + 21, 7.0, "F2", 71, 85, 105);
+
+      drawLine(M + 365, sigBlockY + 12, M + 570, sigBlockY + 12, 100, 116, 139, 0.8);
+      drawText("Florian Solar Products L.L.C. Acceptance", M + 365, sigBlockY + 21, 7.0, "F2", 71, 85, 105);
+      drawLine(M + 585, sigBlockY + 12, W - M, sigBlockY + 12, 100, 116, 139, 0.8);
+      drawText("Date", M + 585, sigBlockY + 21, 7.0, "F2", 71, 85, 105);
+    }
 
     const contentStream = ops.join("\n");
     const objects = [];
@@ -9742,6 +10082,19 @@ window.PDFGenerator = (function () {
       xObjParts.push(`/ImCad ${cadObjNum} 0 R`);
     }
 
+    // Reserve object numbers for Sales Order Terms & Conditions pages (2 pages when isSalesOrder)
+    const soPageDefs = [];
+    if (isSalesOrder && soTermsData) {
+      [
+        { title: "SALES ORDER TERMS AND CONDITIONS (Page 1 of 2)", intro: soTermsData.termsIntro, sections: soTermsData.page1Sections },
+        { title: "SALES ORDER TERMS AND CONDITIONS (Page 2 of 2)", intro: "", sections: soTermsData.page2Sections }
+      ].forEach((def) => {
+        const pageObjNum = nextObjNum++;
+        const streamObjNum = nextObjNum++;
+        soPageDefs.push({ ...def, pageObjNum, streamObjNum });
+      });
+    }
+
     // Reserve object numbers for any additional uploaded attachment pages
     const attPageDefs = extraAttachments.map((att, idx) => {
       const pageObjNum = nextObjNum++;
@@ -9750,7 +10103,11 @@ window.PDFGenerator = (function () {
       return { att, idx, pageObjNum, streamObjNum, imgObjNum };
     });
 
-    const pageKidsRefs = ["3 0 R", ...attPageDefs.map((d) => `${d.pageObjNum} 0 R`)];
+    const pageKidsRefs = [
+      "3 0 R",
+      ...soPageDefs.map((d) => `${d.pageObjNum} 0 R`),
+      ...attPageDefs.map((d) => `${d.pageObjNum} 0 R`)
+    ];
     objects.push(`2 0 obj\n<< /Type /Pages /Kids [${pageKidsRefs.join(" ")}] /Count ${pageKidsRefs.length} >>\nendobj\n`);
 
     const xObjectRes = xObjParts.length > 0 ? ` /XObject << ${xObjParts.join(" ")} >>` : "";
@@ -9774,6 +10131,87 @@ window.PDFGenerator = (function () {
         `${cadObjNum} 0 obj\n<< /Type /XObject /Subtype /Image /Width ${cadEntry.width} /Height ${cadEntry.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter [/ASCIIHexDecode /DCTDecode] /Length ${cadHex.length} >>\nstream\n${cadHex}\nendstream\nendobj\n`
       );
     }
+
+    // Append Full Sales Order Terms & Conditions pages (Sections 1-18)
+    soPageDefs.forEach(({ title, intro, sections, pageObjNum, streamObjNum }) => {
+      const tOps = [];
+      const soW = isAttLandscape ? 792 : 612;
+      const soH = isAttLandscape ? 612 : 792;
+      const tM = 32;
+      const tW = soW - tM * 2;
+      const tDrawText = (txt, x, yTop, fs, font, r, g, b, align) => {
+        if (!txt) return;
+        const s = String(txt);
+        let dx = x;
+        if (align === "center") dx = x - estimateTextWidth(s, fs, font === "F2") / 2;
+        else if (align === "right") dx = x - estimateTextWidth(s, fs, font === "F2");
+        tOps.push(`${(r / 255).toFixed(3)} ${(g / 255).toFixed(3)} ${(b / 255).toFixed(3)} rg`);
+        tOps.push(`BT /${font} ${fs.toFixed(1)} Tf ${dx.toFixed(2)} ${(soH - yTop).toFixed(2)} Td (${escapePDFText(s)}) Tj ET`);
+      };
+      const tFillRect = (x, yTop, w, h, r, g, b) => {
+        tOps.push(`${(r / 255).toFixed(3)} ${(g / 255).toFixed(3)} ${(b / 255).toFixed(3)} rg`);
+        tOps.push(`${x.toFixed(2)} ${(soH - yTop - h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re f`);
+      };
+      const tStrokeRect = (x, yTop, w, h, r, g, b) => {
+        tOps.push(`${(r / 255).toFixed(3)} ${(g / 255).toFixed(3)} ${(b / 255).toFixed(3)} RG 0.6 w`);
+        tOps.push(`${x.toFixed(2)} ${(soH - yTop - h).toFixed(2)} ${w.toFixed(2)} ${h.toFixed(2)} re S`);
+      };
+
+      tFillRect(tM, 20, tW, 22, 19, 49, 92);
+      tDrawText(title, soW / 2, 34.5, 9.5, "F2", 255, 255, 255, "center");
+
+      let ty = 52;
+      if (intro) {
+        wrapText(intro, tW, 6.8, false).forEach((ln) => {
+          tDrawText(ln, tM, ty, 6.8, "F2", 51, 65, 85, "left");
+          ty += 8.6;
+        });
+        ty += 3;
+      }
+
+      const bodyFs = isAttLandscape ? 6.5 : 6.35;
+      const bodyLH = isAttLandscape ? 8.1 : 8.15;
+      sections.forEach((sec) => {
+        const fullPara = `${sec.heading} ${sec.body}`;
+        const lines = wrapText(fullPara, tW, bodyFs, false);
+        lines.forEach((ln, li) => {
+          if (ty > soH - 26) return;
+          tDrawText(ln, tM, ty, bodyFs, li === 0 ? "F2" : "F1", 20, 33, 54, "left");
+          ty += bodyLH;
+        });
+        if (sec.hasGlassTable && soTermsData.glassSchedule && ty < soH - 76) {
+          ty += 2;
+          const tblX = tM + 20;
+          const col1W = 150;
+          const col2W = 220;
+          const rh = 11.5;
+          tFillRect(tblX, ty, col1W + col2W, rh, 227, 236, 248);
+          tStrokeRect(tblX, ty, col1W, rh, 100, 116, 139);
+          tStrokeRect(tblX + col1W, ty, col2W, rh, 100, 116, 139);
+          tDrawText("TIME FROM DELIVERY", tblX + 5, ty + 8.2, 6.5, "F2", 19, 49, 92, "left");
+          tDrawText("CONSUMER RESPONSIBILITY", tblX + col1W + 5, ty + 8.2, 6.5, "F2", 19, 49, 92, "left");
+          ty += rh;
+          soTermsData.glassSchedule.forEach(([period, resp]) => {
+            tStrokeRect(tblX, ty, col1W, rh, 100, 116, 139);
+            tStrokeRect(tblX + col1W, ty, col2W, rh, 100, 116, 139);
+            tDrawText(period, tblX + 5, ty + 8.2, 6.3, "F1", 20, 33, 54, "left");
+            tDrawText(resp, tblX + col1W + 5, ty + 8.2, 6.3, "F1", 20, 33, 54, "left");
+            ty += rh;
+          });
+          ty += 3;
+        }
+        ty += 2.8;
+      });
+
+      tDrawText(`Sales Order #${pdfQuoteNumber}  |  ${pdfCompanyName}  |  All Amounts in USD`, soW / 2, soH - 14, 6.8, "F1", 100, 116, 139, "center");
+      const tStream = tOps.join("\n");
+      objects.push(
+        `${pageObjNum} 0 obj\n<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${soW} ${soH}] /Resources << /Font << /F1 4 0 R /F2 5 0 R >> >> /Contents ${streamObjNum} 0 R >>\nendobj\n`
+      );
+      objects.push(
+        `${streamObjNum} 0 obj\n<< /Length ${tStream.length} >>\nstream\n${tStream}\nendstream\nendobj\n`
+      );
+    });
 
     // Append each additional uploaded image as its own page inside the same PDF
     attPageDefs.forEach(({ att, idx, pageObjNum, streamObjNum, imgObjNum }) => {
@@ -9900,7 +10338,10 @@ window.PDFGenerator = (function () {
     lastAutoSqFt: null,
     taxRate: 0,
     scTaxRate: 7,
-    notes: ""
+    notes: "",
+    isSalesOrder: false,
+    salesOrderLeadTime: "12-15 weeks",
+    salesOrderEstLabor: ""
   };
 
   let uploadedCustomImage = null; // { dataUrl, hex, width, height, name, useOnQuote }
@@ -10620,6 +11061,9 @@ window.PDFGenerator = (function () {
       customImage: uploadedCustomImage,
       pdfOrientation,
       pdfAttachments,
+      isSalesOrder: !!state.isSalesOrder,
+      salesOrderLeadTime: state.salesOrderLeadTime || "12-15 weeks",
+      salesOrderEstLabor: state.salesOrderEstLabor || "",
       notes: (document.getElementById("input-notes") && document.getElementById("input-notes").value) || "",
       specs,
       pricing: {
@@ -12293,8 +12737,8 @@ window.PDFGenerator = (function () {
           </div>
         </div>
         <div style="text-align: right;">
-          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--accent);">Official Room Specification &amp; Quote</div>
-          <div data-pdf-field="quoteNumber" style="font-size: 16px; font-weight: 800; color: var(--primary); margin-top: 2px;">Quote #${quoteMeta.quoteNumber || "Q-1001"}</div>
+          <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--accent);">${quoteState.isSalesOrder ? "Official Florian Sales Order" : "Official Room Specification &amp; Quote"}</div>
+          <div data-pdf-field="quoteNumber" style="font-size: 16px; font-weight: 800; color: var(--primary); margin-top: 2px;">${quoteState.isSalesOrder ? "Sales Order #" : "Quote #"}${quoteMeta.quoteNumber || "Q-1001"}</div>
           <div data-pdf-field="quoteDate" style="font-size: 12.5px; color: var(--text-muted);">Date: ${quoteMeta.date || "—"}</div>
           ${quoteMeta.preparedBy ? `<div data-pdf-field="preparedBy" style="font-size: 12.5px; color: var(--text-muted);">Prepared By: ${quoteMeta.preparedBy}</div>` : ""}
         </div>
@@ -12472,10 +12916,16 @@ window.PDFGenerator = (function () {
           : ""
       }
 
+      ${(() => {
+        const soTerms = window.FLORIAN_SALES_ORDER_TERMS;
+        const deposit35 = Math.round(pricing.grandTotal * 0.35);
+        const balance65 = pricing.grandTotal - deposit35;
+        if (!quoteState.isSalesOrder || !soTerms) {
+          return `
       <div class="quote-box" style="margin-bottom: 20px;">
         <div class="quote-box-title">Payment Schedule &amp; Estimated Lead Time</div>
         <div class="quote-box-content" style="font-size: 12.5px; color: var(--text-main); line-height: 1.6;">
-          <div style="margin-bottom: 6px;"><strong>Materials Deposit:</strong> 35% of total (${fmtMoney(Math.round(pricing.grandTotal * 0.35))}) with remaining balance (${fmtMoney((pricing.grandTotal - Math.round(pricing.grandTotal * 0.35)))}), shipping, and fees due prior to shipping.</div>
+          <div style="margin-bottom: 6px;"><strong>Materials Deposit:</strong> 35% of total (${fmtMoney(deposit35)}) with remaining balance (${fmtMoney(balance65)}), shipping, and fees due prior to shipping.</div>
           <div><strong>Estimated Lead Time:</strong> Lead times are approximately 10 weeks from the date the Florian shop drawings are approved.</div>
         </div>
       </div>
@@ -12483,8 +12933,8 @@ window.PDFGenerator = (function () {
       <div class="quote-box" style="margin-bottom: 26px;">
         <div class="quote-box-title">Project Notes &amp; Terms (All Amounts in USD)</div>
         <div id="sheet-notes-content" class="quote-box-content" style="font-size: 11.5px; color: var(--text-muted); line-height: 1.55;">
-          <p style="margin-bottom: 10px; font-weight: 600; color: var(--text-main);">ALL PRICES AND AMOUNTS ARE IN US DOLLARS (USD). PRICES DO NOT INCLUDE INSTALLATION, FREIGHT (unless included above), UNLOADING OF FREIGHT, TAXES (except SC sales tax when applicable), SHOP DRAWINGS (unless specifically included above), PERMITS, BONDING, SITE PREPARATION, FLASHINGS, CAULK, ANCHORS, MASONRY, ELECTRIC WIRING AND HOOKUPS, PLUMBING AND DUCTING, FINAL CLEANING/WASHING, AND ANY OTHER ACCESSORIES/SERVICES NOT SHOWN OR ITEMIZED ABOVE. PRICES ARE SUBJECT TO CHANGE WITHOUT NOTICE PRIOR TO FLORIAN’S ACCEPTANCE OF OFFER. CHECK LOCAL BUILDING CODES PRIOR TO ORDERING. NOT RESPONSIBLE FOR TYPOGRAPHICAL ERRORS.</p>
-          <p style="margin-bottom: 10px;">Please review the terms and specifications within this “Sales Order” and call the above listed salesperson with any modifications or changes. If the above described system meets to your satisfaction, please sign this Sales Order below and return it to us as soon as possible together with your payment of the above Deposit Amount. Payment may be made by major credit card (please include your account information below), cashier’s check, money order, or certified check. This Deposit payment constitutes full and final settlement of the allocation of primary raw materials and any credit card remittance is not cancelable. By executing this Sales Agreement and including your credit card information below, you hereby authorize that your credit card be charged the Deposit Amount. Upon our receipt and acceptance of your order and deposit, we will send you an order acknowledgment and confirmation. The balance of the Purchase Price due shall be due COD but arrangements may be made to pay prior to shipping pursuant to terms provided by Florian in order to avoid additional COD charges.</p>
+          <p style="margin-bottom: 10px; font-weight: 600; color: var(--text-main);">ALL PRICES AND AMOUNTS ARE IN US DOLLARS (USD). ${soTerms ? soTerms.disclaimer : ""}</p>
+          <p style="margin-bottom: 10px;">${soTerms ? soTerms.reviewAndDeposit : ""}</p>
           <p style="margin-bottom: 0;"><strong>Lead Time:</strong> Lead times are approximately 10 weeks from the date the Florian shop drawings are approved. <strong>Payment:</strong> Materials deposit is 35% of total, with remaining balance, shipping, and fees due prior to shipping.</p>
         </div>
       </div>
@@ -12503,6 +12953,163 @@ window.PDFGenerator = (function () {
           <div>Total: <strong>${fmtMoney(pricing.grandTotal)} USD</strong></div>
         </div>
       </div>
+          `;
+        }
+
+        const materialRetailCost = Math.round(
+          (pricing.roomSubtotal || 0) +
+          (pricing.glazingTotal || 0) +
+          (pricing.accessoriesTotal || 0) +
+          (pricing.customItemsTotal || 0)
+        );
+        const leadTimeStr = (quoteState.salesOrderLeadTime || "12-15 weeks").trim();
+        const rawLabor = String(quoteState.salesOrderEstLabor || "").trim();
+        const hasEstLabor = !!(rawLabor && (parseFloat(rawLabor.replace(/[^0-9.]/g, "")) || 0) > 0);
+        const estLaborDisplay = hasEstLabor ? (rawLabor.startsWith("$") ? rawLabor : "$" + rawLabor) : "";
+        const freightZipNote = customer && customer.zip ? ` (${customer.zip})` : "";
+        const glassRowsHTML = soTerms.glassSchedule
+          .map(
+            ([period, resp]) => `
+            <tr>
+              <td style="border: 1px solid #334155; padding: 4px 8px;">${period}</td>
+              <td style="border: 1px solid #334155; padding: 4px 8px;">${resp}</td>
+            </tr>`
+          )
+          .join("");
+        const renderTermsList = (sections) =>
+          sections
+            .map(
+              (s) => `
+            <p style="margin: 0 0 7px; font-size: 10.5px; line-height: 1.42; color: #1e293b;">
+              <strong>${s.heading}</strong> ${s.body}
+            </p>
+            ${
+              s.hasGlassTable
+                ? `<table style="width: 100%; max-width: 460px; border-collapse: collapse; margin: 6px 0 10px 14px; font-size: 10.5px;">
+                    <thead>
+                      <tr style="background: #f1f5f9;">
+                        <th style="border: 1px solid #334155; padding: 4px 8px; text-align: left;">TIME FROM DELIVERY</th>
+                        <th style="border: 1px solid #334155; padding: 4px 8px; text-align: left;">CONSUMER RESPONSIBILITY</th>
+                      </tr>
+                    </thead>
+                    <tbody>${glassRowsHTML}</tbody>
+                  </table>`
+                : ""
+            }`
+            )
+            .join("");
+
+        return `
+      <!-- SALES ORDER FINANCIAL SUMMARY -->
+      <div class="quote-box" style="margin-bottom: 18px; border: 1.5px solid var(--primary);">
+        <div class="quote-box-title" style="background: var(--primary); color: #ffffff;">Sales Order Financial Summary (All Amounts in USD)</div>
+        <div class="quote-box-content" style="padding: 12px 14px; font-size: 12px; color: #0f172a;">
+          <div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px 14px; padding-bottom: 10px; border-bottom: 1px solid var(--border);">
+            <div>
+              <div style="font-size: 10.5px; color: var(--text-muted); font-weight: 700;">Material Retail Cost:</div>
+              <div style="font-size: 14px; font-weight: 800; color: var(--primary);">${fmtMoney(materialRetailCost)} USD</div>
+            </div>
+            <div>
+              <div style="font-size: 10.5px; color: var(--text-muted); font-weight: 700;">Sales Tax:</div>
+              <div style="font-size: 14px; font-weight: 700;">${pricing.taxAmount > 0 ? `${fmtMoney(pricing.taxAmount)} USD` : "N/A"}</div>
+            </div>
+            <div>
+              <div style="font-size: 10.5px; color: var(--text-muted); font-weight: 700;">Purchase Price:</div>
+              <div style="font-size: 15px; font-weight: 800; color: var(--primary);">${fmtMoney(pricing.grandTotal)} USD</div>
+            </div>
+            <div>
+              <div style="font-size: 10.5px; color: var(--text-muted); font-weight: 700;">Balance Due Before Shipping (65%):</div>
+              <div style="font-size: 14px; font-weight: 800; color: #0f172a;">${fmtMoney(balance65)} USD</div>
+            </div>
+            <div>
+              <div style="font-size: 10.5px; color: var(--text-muted); font-weight: 700;">Discount:</div>
+              <div style="font-size: 13px; font-weight: 700; color: ${pricing.discountAmount > 0 ? "var(--danger)" : "var(--text-muted)"};">${pricing.discountAmount > 0 ? `${pricing.discountLabel} / -${fmtMoney(pricing.discountAmount)}` : "N/A"}</div>
+            </div>
+            <div>
+              <div style="font-size: 10.5px; color: var(--text-muted); font-weight: 700;">**Freight Charges${freightZipNote}:</div>
+              <div style="font-size: 13.5px; font-weight: 700;">${pricing.freightAmount > 0 ? `${fmtMoney(pricing.freightAmount)} USD` : "N/A"}</div>
+            </div>
+            <div>
+              <div style="font-size: 10.5px; color: var(--text-muted); font-weight: 700;">Material Allocation Amount (35%):</div>
+              <div style="font-size: 14px; font-weight: 800; color: #8f4f10;">${fmtMoney(deposit35)} USD</div>
+            </div>
+            <div>
+              <div style="font-size: 10.5px; color: var(--text-muted); font-weight: 700;">${pricing.escAmount > 0 ? "ESC:" : "Currency:"}</div>
+              <div style="font-size: 13.5px; font-weight: 700;">${pricing.escAmount > 0 ? `${fmtMoney(pricing.escAmount)} USD` : "US Dollars (USD)"}</div>
+            </div>
+          </div>
+          <div style="margin-top: 8px; text-align: center; font-size: 11.5px; font-weight: 700; color: #0f172a;">
+            **Due to fluctuating fuel cost, freight will be re-quoted prior to shipping
+          </div>
+          ${
+            hasEstLabor
+              ? `<div style="margin-top: 6px; text-align: center; font-size: 11.5px; font-weight: 700; color: #0f172a;">
+            *Estimated Labor Cost by sub-contractor based on a prepared site, non-union, non-prevailing wage;
+            <span style="padding: 1px 8px; border-bottom: 1px solid #334155;">${estLaborDisplay}</span>, Paid direct to installer &nbsp;&nbsp;&nbsp; *Pricing Installer Dependent
+          </div>`
+              : ""
+          }
+        </div>
+      </div>
+
+      <!-- SALES ORDER FACE TERMS & LEAD TIME -->
+      <div class="quote-box" style="margin-bottom: 20px;">
+        <div class="quote-box-title">Sales Order Terms, Fabrication Lead Time &amp; Binding Agreement (All Amounts in USD)</div>
+        <div id="sheet-notes-content" class="quote-box-content" style="font-size: 11px; color: #1e293b; line-height: 1.5; text-align: center;">
+          <p style="margin-bottom: 8px; font-weight: 700;">ALL AMOUNTS ARE IN US DOLLARS (USD). ${soTerms.disclaimer}</p>
+          <p style="margin-bottom: 8px;">${soTerms.reviewAndDeposit}</p>
+          <p style="margin-bottom: 8px; font-size: 12px; font-weight: 700;">
+            Florian's approximate lead time for fabrication is
+            <span style="background: #fef08a; padding: 2px 14px; border-radius: 3px; font-weight: 800;">${leadTimeStr}</span>
+            from the time Florian receives approved Shop Drawings (as defined on the reverse side)
+          </p>
+          <p style="margin-bottom: 8px;">${soTerms.shopDrawingsApproval}</p>
+          <p style="margin-bottom: 8px;">${soTerms.irrevocableOffer}</p>
+          <p style="margin-bottom: 0; font-size: 10.2px; font-weight: 700;">${soTerms.entireAgreement}</p>
+        </div>
+      </div>
+
+      <!-- SALES ORDER EXECUTION SIGNATURES -->
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 18px 28px; padding-top: 16px; border-top: 1.5px solid var(--primary); font-size: 12px; color: var(--text-muted); margin-bottom: 24px;">
+        <div>
+          <div style="border-bottom: 1px solid #64748b; height: 28px; margin-bottom: 4px;"></div>
+          <div><strong>Customer Acceptance Signature</strong> &nbsp;&nbsp;/&nbsp;&nbsp; Authorized Representative</div>
+        </div>
+        <div>
+          <div style="border-bottom: 1px solid #64748b; height: 28px; margin-bottom: 4px;"></div>
+          <div><strong>Date</strong></div>
+        </div>
+        <div>
+          <div style="border-bottom: 1px solid #64748b; height: 28px; margin-bottom: 4px;"></div>
+          <div><strong>Florian Solar Products L.L.C. Acceptance</strong></div>
+        </div>
+        <div style="display: flex; justify-content: space-between; align-items: flex-end;">
+          <div style="flex: 1; margin-right: 16px;">
+            <div style="border-bottom: 1px solid #64748b; height: 28px; margin-bottom: 4px;"></div>
+            <div><strong>Date</strong></div>
+          </div>
+          <div style="text-align: right;">
+            <div><strong>${modelData.frameType} ${modelData.model}</strong></div>
+            <div>Purchase Price: <strong>${fmtMoney(pricing.grandTotal)} USD</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ATTACHED FULL SALES ORDER TERMS AND CONDITIONS (SECTIONS 1-18) -->
+      <div id="sales-order-terms-pages" style="page-break-before: always; break-before: page; border-top: 2px solid var(--primary); padding-top: 18px; margin-top: 18px;">
+        <div style="text-align: center; margin-bottom: 12px;">
+          <h2 style="font-size: 15px; font-weight: 800; color: var(--primary); letter-spacing: 0.4px; margin: 0 0 4px;">SALES ORDER TERMS AND CONDITIONS</h2>
+          <p style="font-size: 10.5px; color: var(--text-muted); margin: 0;">${soTerms.termsIntro}</p>
+        </div>
+        <div>
+          ${renderTermsList(soTerms.page1Sections)}
+        </div>
+        <div style="page-break-before: always; break-before: page; padding-top: 12px; margin-top: 12px; border-top: 1px dashed var(--border);">
+          ${renderTermsList(soTerms.page2Sections)}
+        </div>
+      </div>
+        `;
+      })()}
     `;
   }
 
@@ -13024,7 +13631,7 @@ window.PDFGenerator = (function () {
       companyName: getField("companyName"),
       companyTagline: getField("companyTagline"),
       companyContact: getField("companyContact"),
-      quoteNumber: stripPrefix(getField("quoteNumber"), /^Quote\s*#\s*/i),
+      quoteNumber: stripPrefix(getField("quoteNumber"), /^(Sales\s*Order|Quote)\s*#\s*/i),
       quoteDate: stripPrefix(getField("quoteDate"), /^Date\s*:\s*/i),
       preparedBy: stripPrefix(getField("preparedBy"), /^Prepared\s*By\s*:\s*/i),
       custName: getField("custName"),
@@ -13070,7 +13677,8 @@ window.PDFGenerator = (function () {
     const cleanCust = custForFile
       .replace(/[^a-zA-Z0-9_-]/g, "_")
       .replace(/_+/g, "_");
-    const filename = `Quote_${quoteState.modelData.frameType}_${quoteState.modelData.model}_${cleanCust}.pdf`;
+    const docPrefix = quoteState.isSalesOrder ? "SalesOrder" : "Quote";
+    const filename = `${docPrefix}_${quoteState.modelData.frameType}_${quoteState.modelData.model}_${cleanCust}.pdf`;
 
     const a = document.createElement("a");
     a.href = url;
@@ -13303,6 +13911,9 @@ window.PDFGenerator = (function () {
       state.includeShopDrawings = !!q.savedState.includeShopDrawings;
       state.shopDrawingsOptional = !!q.savedState.shopDrawingsOptional;
       state.shopDrawingsPrice = q.savedState.shopDrawingsPrice !== undefined ? Number(q.savedState.shopDrawingsPrice) : 2350;
+      state.isSalesOrder = !!q.savedState.isSalesOrder;
+      state.salesOrderLeadTime = q.savedState.salesOrderLeadTime || "12-15 weeks";
+      state.salesOrderEstLabor = q.savedState.salesOrderEstLabor || "";
       const c = q.customer || {};
       document.getElementById("cust-name").value = c.name || "";
       document.getElementById("cust-address").value = c.address || "";
@@ -13360,6 +13971,9 @@ window.PDFGenerator = (function () {
         renderPrintableQuoteSheet(computeQuoteState(), true);
       }
       if (typeof window._applySheetEditModeUI === "function") window._applySheetEditModeUI();
+      if (typeof window._applySalesOrderUI === "function") window._applySalesOrderUI();
+      pdfOrientation = state.isSalesOrder ? "landscape" : "portrait";
+      if (typeof window._applyOrientationUI === "function") window._applyOrientationUI();
       updateActiveQuoteBannerUI(q.hasCustomSheetEdits ? "✓ Restored custom sheet edits" : "");
       switchTab(openPreview ? "tab-pdf-preview" : "tab-configurator");
       showToast(`Editing Quote ${q.quoteNumber || ""} (saves will update this quote)`);
@@ -13720,6 +14334,9 @@ window.PDFGenerator = (function () {
         state.weightGlassManual = false;
         state.lastAutoSqFt = null;
         state.notes = "";
+        state.isSalesOrder = false;
+        state.salesOrderLeadTime = "12-15 weeks";
+        state.salesOrderEstLabor = "";
 
         const fEl = document.getElementById("input-freight");
         if (fEl) fEl.value = "";
@@ -13758,6 +14375,7 @@ window.PDFGenerator = (function () {
         if (typeof refreshCustomImagePreviewUI === "function") refreshCustomImagePreviewUI();
         if (typeof setPreviewMode === "function") setPreviewMode("3d");
         if (typeof applySheetEditModeUI === "function") applySheetEditModeUI();
+        if (typeof window._applySalesOrderUI === "function") window._applySalesOrderUI();
         if (typeof renderPdfAttachmentsUI === "function") renderPdfAttachmentsUI();
         updateUI();
         renderPrintableQuoteSheet(computeQuoteState(), true);
@@ -14391,6 +15009,96 @@ window.PDFGenerator = (function () {
       });
     }
 
+    // Full Sales Order Mode toggle & Lead Time / Estimated Labor controls on Tab 2
+    const btnToggleSalesOrder = document.getElementById("btn-toggle-sales-order");
+    const soControlsBar = document.getElementById("sales-order-controls-bar");
+    const inpSoLeadTime = document.getElementById("input-so-lead-time");
+    const inpSoEstLabor = document.getElementById("input-so-est-labor");
+    const btnSoPdf = document.getElementById("btn-sales-order-pdf");
+    const btnSoPrint = document.getElementById("btn-sales-order-print");
+    const btnQuickPdfPrev = document.getElementById("btn-download-pdf-preview");
+    const btnFullPrintPrev = document.getElementById("btn-browser-print");
+
+    function triggerSalesOrderAsDisplayed(isPdfIntent) {
+      if (document.activeElement && typeof document.activeElement.blur === "function") {
+        document.activeElement.blur();
+      }
+      const qs = computeQuoteState();
+      const cleanCust = (qs.customer.name || "Customer").replace(/[^a-zA-Z0-9_-]/g, "_").replace(/_+/g, "_");
+      const prevTitle = document.title;
+      document.title = `SalesOrder_${qs.modelData.frameType}_${qs.modelData.model}_${cleanCust}`;
+      if (isPdfIntent) {
+        showToast('Choose "Save as PDF" in the dialog to save the Sales Order as displayed');
+      }
+      window.print();
+      setTimeout(() => {
+        document.title = prevTitle;
+      }, 1500);
+    }
+
+    if (btnSoPdf) btnSoPdf.addEventListener("click", () => triggerSalesOrderAsDisplayed(true));
+    if (btnSoPrint) btnSoPrint.addEventListener("click", () => triggerSalesOrderAsDisplayed(false));
+
+    function applySalesOrderUI() {
+      const isSO = !!state.isSalesOrder;
+      if (btnToggleSalesOrder) {
+        btnToggleSalesOrder.textContent = isSO ? "✓ Full Sales Order Mode" : "Convert to Sales Order";
+        btnToggleSalesOrder.style.background = isSO ? "var(--primary)" : "";
+        btnToggleSalesOrder.style.color = isSO ? "#ffffff" : "var(--primary)";
+      }
+      if (soControlsBar) {
+        soControlsBar.style.display = isSO ? "flex" : "none";
+      }
+      if (btnQuickPdfPrev) btnQuickPdfPrev.style.display = isSO ? "none" : "inline-flex";
+      if (btnFullPrintPrev) btnFullPrintPrev.style.display = isSO ? "none" : "inline-flex";
+      if (btnSoPdf) btnSoPdf.style.display = isSO ? "inline-flex" : "none";
+      if (btnSoPrint) btnSoPrint.style.display = isSO ? "inline-flex" : "none";
+      if (inpSoLeadTime && document.activeElement !== inpSoLeadTime) {
+        inpSoLeadTime.value = state.salesOrderLeadTime || "12-15 weeks";
+      }
+      if (inpSoEstLabor && document.activeElement !== inpSoEstLabor) {
+        inpSoEstLabor.value = state.salesOrderEstLabor || "";
+      }
+    }
+    window._applySalesOrderUI = applySalesOrderUI;
+    applySalesOrderUI();
+
+    if (btnToggleSalesOrder) {
+      btnToggleSalesOrder.addEventListener("click", () => {
+        state.isSalesOrder = !state.isSalesOrder;
+        pdfOrientation = state.isSalesOrder ? "landscape" : "portrait";
+        quoteSheetHasCustomEdits = false;
+        quoteSheetEditMode = false;
+        applySalesOrderUI();
+        applySheetEditModeUI();
+        applyOrientationUI();
+        renderPrintableQuoteSheet(computeQuoteState(), true);
+        if (activeSavedQuoteId) {
+          handleSaveQuote(true, { autoSaved: true });
+        }
+        showToast(
+          state.isSalesOrder
+            ? "Converted to Full Florian Sales Order (Landscape • Financial Summary & Terms 1–18)"
+            : "Switched back to Standard Quote & Pricing Breakdown (Portrait)"
+        );
+      });
+    }
+
+    if (inpSoLeadTime) {
+      inpSoLeadTime.addEventListener("input", (e) => {
+        state.salesOrderLeadTime = e.target.value || "12-15 weeks";
+        quoteSheetHasCustomEdits = false;
+        renderPrintableQuoteSheet(computeQuoteState(), true);
+      });
+    }
+    if (inpSoEstLabor) {
+      inpSoEstLabor.addEventListener("input", (e) => {
+        state.salesOrderEstLabor = e.target.value || "";
+        quoteSheetHasCustomEdits = false;
+        renderPrintableQuoteSheet(computeQuoteState(), true);
+      });
+    }
+
     // Portrait / Landscape Orientation Toggle for Quote Sheet & Print/PDF
     const btnToggleOrientation = document.getElementById("btn-toggle-orientation");
     const dynamicPrintStyle = document.getElementById("dynamic-print-page-style");
@@ -14410,6 +15118,7 @@ window.PDFGenerator = (function () {
         el.classList.toggle("quote-sheet-landscape", isLand);
       });
     }
+    window._applyOrientationUI = applyOrientationUI;
 
     if (btnToggleOrientation) {
       btnToggleOrientation.addEventListener("click", () => {
