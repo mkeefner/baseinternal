@@ -1557,7 +1557,7 @@ select option:disabled {
                 <div class="acc-item-info" style="min-width: 220px;">
                   <label class="checkbox-label" style="font-size: 13.5px; color: var(--text-main);">
                     <input type="checkbox" id="chk-shop-drawings" />
-                    <span class="acc-item-name">Included Digital and or Print Shop Drawings and if Requested PE Stamped with Calc Package</span>
+                    <span class="acc-item-name">Includes Digital and/or Print Shop Drawings and if Requested PE Stamped with Calc's</span>
                   </label>
                   <div class="acc-item-price" id="lbl-shop-drawings-status" style="margin-left: 22px;">
                     Select preset or enter custom price ($ USD)
@@ -9643,6 +9643,23 @@ window.PDFGenerator = (function () {
         ov.optionalItems.forEach((opt) => lineItems.push(opt));
       }
     } else {
+    // 0. Top Custom Options (PE Stamped Drawings & Digital/Print Shop Drawings) shown at top of breakdown
+    const topCustomOpts = Array.isArray(selectedAccessories)
+      ? selectedAccessories.filter((acc) => acc.id === "pe_stamped_drawings" || acc.id === "digital_print_shop_drawings" || acc.category === "Custom Options")
+      : [];
+    const regularAccessories = Array.isArray(selectedAccessories)
+      ? selectedAccessories.filter((acc) => !(acc.id === "pe_stamped_drawings" || acc.id === "digital_print_shop_drawings" || acc.category === "Custom Options"))
+      : [];
+    topCustomOpts.forEach((acc) => {
+      lineItems.push({
+        title: acc.name,
+        subtitle: acc.category || "Custom Options",
+        qtyText: `${acc.qty}`,
+        unitText: formatMoney(acc.price),
+        totalText: formatMoney(acc.total)
+      });
+    });
+
     // 1. Combined Room Price (Base 3-Bay + Additional Bays)
     const addBays = Math.max(0, bays - 3);
     lineItems.push({
@@ -9733,8 +9750,8 @@ window.PDFGenerator = (function () {
     }
 
     // 6. Selected Catalog Accessories (Doors, Windows, Vents, Fans, Benches)
-    if (Array.isArray(selectedAccessories)) {
-      selectedAccessories.forEach((acc) => {
+    if (regularAccessories.length > 0) {
+      regularAccessories.forEach((acc) => {
         lineItems.push({
           title: acc.name,
           subtitle: `${acc.category} Accessory`,
@@ -9783,6 +9800,12 @@ window.PDFGenerator = (function () {
     const itemRowH = Math.min(23, Math.max(15.5, Math.floor(maxTableHeight / Math.max(lineItems.length, 1))));
     const compactMode = itemRowH < 19.5;
 
+    const fitFontSize = (text, maxW, baseFs, isBold, minFs = 5.2) => {
+      const w = estimateTextWidth(text, baseFs, isBold);
+      if (!w || w <= maxW) return baseFs;
+      return Math.max(minFs, baseFs * (maxW / w));
+    };
+
     lineItems.forEach((item, idx) => {
       const bgR = item.isOptional ? 254 : (idx % 2 === 0 ? 255 : 245);
       const bgG = item.isOptional ? 249 : (idx % 2 === 0 ? 255 : 248);
@@ -9792,14 +9815,18 @@ window.PDFGenerator = (function () {
       const totB = item.isOptional ? 16 : 92;
       fillAndStrokeRect(M, curY, contentW, itemRowH, bgR, bgG, bgB, 215, 226, 240, 0.5);
 
+      const maxDescW = 294;
       if (compactMode) {
-        drawText(item.title, M + 8, curY + itemRowH * 0.68, 7.6, "F2", item.isOptional ? 143 : 20, item.isOptional ? 79 : 33, item.isOptional ? 16 : 54);
+        const tFs = fitFontSize(item.title, maxDescW, 7.6, true, 5.2);
+        drawText(item.title, M + 8, curY + itemRowH * 0.68, tFs, "F2", item.isOptional ? 143 : 20, item.isOptional ? 79 : 33, item.isOptional ? 16 : 54);
         drawText(item.qtyText, M + 310, curY + itemRowH * 0.68, 7.4, "F1", 51, 65, 85);
         drawText(item.unitText, M + 440, curY + itemRowH * 0.68, 7.4, "F1", 51, 65, 85, "right");
         drawText(item.totalText, W - M - 10, curY + itemRowH * 0.68, 8, "F2", totR, totG, totB, "right");
       } else {
-        drawText(item.title, M + 8, curY + 9.5, 8.2, "F2", item.isOptional ? 143 : 20, item.isOptional ? 79 : 33, item.isOptional ? 16 : 54);
-        drawText(item.subtitle, M + 8, curY + 18.5, 7, "F1", 100, 116, 139);
+        const tFs = fitFontSize(item.title, maxDescW, 8.2, true, 5.4);
+        const sFs = fitFontSize(item.subtitle, maxDescW, 7.0, false, 5.0);
+        drawText(item.title, M + 8, curY + 9.5, tFs, "F2", item.isOptional ? 143 : 20, item.isOptional ? 79 : 33, item.isOptional ? 16 : 54);
+        drawText(item.subtitle, M + 8, curY + 18.5, sFs, "F1", 100, 116, 139);
         drawText(item.qtyText, M + 310, curY + 14, 7.8, "F1", 51, 65, 85);
         drawText(item.unitText, M + 440, curY + 14, 7.8, "F1", 51, 65, 85, "right");
         drawText(item.totalText, W - M - 10, curY + 14, 8.5, "F2", totR, totG, totB, "right");
@@ -9850,7 +9877,7 @@ window.PDFGenerator = (function () {
       }
       if (pricing.accessoriesTotal > 0 || pricing.customItemsTotal !== 0) {
         summaryRows.push({
-          label: "Doors, Vents & Accessories:",
+          label: "Selected Add Ons:",
           value: formatMoney(pricing.accessoriesTotal + pricing.customItemsTotal)
         });
       }
@@ -10064,14 +10091,15 @@ window.PDFGenerator = (function () {
         const totG = item.isOptional ? 79 : 49;
         const totB = item.isOptional ? 16 : 92;
         fillAndStrokeRect(M, lY, contentW, lRowH, bgR, bgG, bgB, 215, 226, 240, 0.45);
+        const maxDescWL = 404;
         if (lCompact) {
-          drawText(item.title, M + 8, lY + lRowH * 0.72, 6.8, "F2", item.isOptional ? 143 : 20, item.isOptional ? 79 : 33, item.isOptional ? 16 : 54);
+          drawText(item.title, M + 8, lY + lRowH * 0.72, fitFontSize(item.title, maxDescWL, 6.8, true, 5.0), "F2", item.isOptional ? 143 : 20, item.isOptional ? 79 : 33, item.isOptional ? 16 : 54);
           drawText(item.qtyText, M + 420, lY + lRowH * 0.72, 6.7, "F1", 51, 65, 85);
           drawText(item.unitText, M + 590, lY + lRowH * 0.72, 6.7, "F1", 51, 65, 85, "right");
           drawText(item.totalText, W - M - 8, lY + lRowH * 0.72, 7.2, "F2", totR, totG, totB, "right");
         } else {
-          drawText(item.title, M + 8, lY + 7.8, 7.3, "F2", item.isOptional ? 143 : 20, item.isOptional ? 79 : 33, item.isOptional ? 16 : 54);
-          drawText(item.subtitle, M + 8, lY + 15.0, 6.1, "F1", 100, 116, 139);
+          drawText(item.title, M + 8, lY + 7.8, fitFontSize(item.title, maxDescWL, 7.3, true, 5.2), "F2", item.isOptional ? 143 : 20, item.isOptional ? 79 : 33, item.isOptional ? 16 : 54);
+          drawText(item.subtitle, M + 8, lY + 15.0, fitFontSize(item.subtitle, maxDescWL, 6.1, false, 4.8), "F1", 100, 116, 139);
           drawText(item.qtyText, M + 420, lY + 11.5, 7.0, "F1", 51, 65, 85);
           drawText(item.unitText, M + 590, lY + 11.5, 7.0, "F1", 51, 65, 85, "right");
           drawText(item.totalText, W - M - 8, lY + 11.5, 7.6, "F2", totR, totG, totB, "right");
@@ -10952,14 +10980,14 @@ window.PDFGenerator = (function () {
       });
     }
 
-    // Included Digital and or Print Shop Drawings and if Requested PE Stamped with Calc Package
+    // Includes Digital and/or Print Shop Drawings and if Requested PE Stamped with Calc's
     const shopDrawingsPrice = Math.round(Math.max(0, Number(state.shopDrawingsPrice) || 0));
     if (state.includeShopDrawings && !state.shopDrawingsOptional) {
       accessoriesTotal += shopDrawingsPrice;
       selectedAccessories.push({
         id: "digital_print_shop_drawings",
         category: "Custom Options",
-        name: "Included Digital and or Print Shop Drawings and if Requested PE Stamped with Calc Package",
+        name: "Includes Digital and/or Print Shop Drawings and if Requested PE Stamped with Calc's",
         qty: 1,
         price: shopDrawingsPrice,
         total: shopDrawingsPrice,
@@ -11064,8 +11092,8 @@ window.PDFGenerator = (function () {
     if (state.shopDrawingsOptional) {
       optionalRoomOptions.push({
         category: "Custom Option",
-        name: "Included Digital and or Print Shop Drawings and if Requested PE Stamped with Calc Package",
-        subtitle: "Digital / Print Shop Drawings & Optional PE Stamped Calc Package",
+        name: "Includes Digital and/or Print Shop Drawings and if Requested PE Stamped with Calc's",
+        subtitle: "Digital / Print Shop Drawings & Optional PE Stamped Calc's",
         qtyText: "1 Package",
         unitText: fmtMoney(shopDrawingsPrice),
         total: shopDrawingsPrice
@@ -12811,7 +12839,26 @@ window.PDFGenerator = (function () {
       )
       .join("");
 
+    const isTopCustomOpt = (acc) =>
+      acc && (acc.id === "pe_stamped_drawings" || acc.id === "digital_print_shop_drawings" || acc.category === "Custom Options");
+    const topCustomOptRowsHTML = selectedAccessories
+      .filter(isTopCustomOpt)
+      .map(
+        (acc) => `
+        <tr>
+          <td>
+            <div class="item-main" style="font-size: ${String(acc.name || "").length > 48 ? "12px" : "13px"};">${acc.name}</div>
+            <div class="item-sub">${acc.category}</div>
+          </td>
+          <td>${acc.qty} @ ${fmtMoney(acc.price)}</td>
+          <td class="num"><strong>${fmtMoney(acc.total)}</strong></td>
+        </tr>
+      `
+      )
+      .join("");
+
     const accRowsHTML = selectedAccessories
+      .filter((acc) => !isTopCustomOpt(acc))
       .map(
         (acc) => `
         <tr>
@@ -12913,12 +12960,13 @@ window.PDFGenerator = (function () {
         <table class="breakdown-table">
           <thead>
             <tr>
-              <th>Description &amp; Specification</th>
-              <th>Quantity / Formula</th>
-              <th class="num">Amount (USD)</th>
+              <th style="width: 58%;">Description &amp; Specification</th>
+              <th style="width: 24%;">Quantity / Formula</th>
+              <th class="num" style="width: 18%;">Amount (USD)</th>
             </tr>
           </thead>
           <tbody id="sheet-main-breakdown-tbody">
+            ${topCustomOptRowsHTML}
             <tr>
               <td>
                 <div class="item-main">${modelData.frameType} Model ${modelData.model} — Total Price for ${bays}-Bays</div>
