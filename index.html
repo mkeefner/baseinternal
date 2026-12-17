@@ -1759,6 +1759,12 @@ select option:disabled {
 
             <!-- Internal Quick Actions (No Email Sent) -->
             <div style="padding: 14px 16px; background: var(--bg-subtle); border-top: 1px solid var(--border);">
+              <div id="active-quote-banner-main" style="display: none; margin-bottom: 8px; padding: 6px 10px; border-radius: 6px; background: #e8f1fb; border: 1px solid #bfd6f2; color: var(--primary); font-size: 12px; font-weight: 600; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;">
+                <span id="active-quote-banner-main-text">Editing Saved Quote</span>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-duplicate-quote-main" style="padding: 3px 8px; font-size: 11.5px;">
+                  Duplicate as New Quote #
+                </button>
+              </div>
               <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px;">
                 <button type="button" class="btn btn-primary" id="btn-submit-quote" style="padding: 10px 12px; font-size: 13.5px;">
                   Save &amp; View Quote Sheet
@@ -1809,7 +1815,10 @@ select option:disabled {
             Reset Text Edits
           </button>
           <button type="button" class="btn btn-outline" id="btn-save-quote-preview">
-            Save to History
+            Save Edits to Quote
+          </button>
+          <button type="button" class="btn btn-outline" id="btn-duplicate-quote-preview" title="Create a duplicate copy of this quote with a brand-new Quote #">
+            Duplicate as New Quote #
           </button>
           <button type="button" class="btn btn-outline" id="btn-browser-print">
             Print / Browser PDF
@@ -1820,8 +1829,13 @@ select option:disabled {
         </div>
       </div>
 
+      <div id="active-quote-banner-preview" class="no-print" style="display: none; max-width: 900px; margin: 0 auto 12px; padding: 8px 14px; border-radius: 8px; font-size: 12.5px; font-weight: 600; background: #e8f1fb; border: 1px solid #bfd6f2; color: var(--primary); align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;">
+        <span id="active-quote-banner-preview-text">Editing Saved Quote</span>
+        <span id="sheet-autosave-status" style="font-size: 11.5px; color: #166534; font-weight: 700;"></span>
+      </div>
+
       <div id="sheet-edit-mode-banner" class="no-print" style="display: none; max-width: 900px; margin: 0 auto 14px; padding: 10px 16px; border-radius: 8px; font-size: 12.5px; font-weight: 600; background: #fdf4e7; border: 1px solid #f0cfa4; color: #8f4f10;">
-        Edit Mode Active: Click any text on the quote sheet below to customize descriptions, dimensions, notes, or amounts for a custom room. Use <strong>Print / Browser PDF</strong> to save your custom text edits to PDF.
+        Edit Mode Active: Click any text on the quote sheet below to customize descriptions, dimensions, notes, or amounts. Edits auto-save to saved quotes as you type (or click <strong>Save Edits to Quote</strong>), and are included in both <strong>Download PDF File (.pdf)</strong> and <strong>Print / Browser PDF</strong>.
       </div>
 
       <div id="pdf-attachments-manager" class="no-print" style="display: none; max-width: 900px; margin: 0 auto 14px; background: #ffffff; border: 1px solid var(--border); border-radius: 8px; padding: 12px 16px;">
@@ -9892,6 +9906,8 @@ window.PDFGenerator = (function () {
   let uploadedCustomImage = null; // { dataUrl, hex, width, height, name, useOnQuote }
   let quoteSheetEditMode = false;
   let quoteSheetHasCustomEdits = false;
+  let activeSavedQuoteId = null; // Tracks loaded/saved quote record so edits update in-place
+  let sheetAutoSaveTimer = null;
   let pdfOrientation = "portrait"; // "portrait" | "landscape"
   let pdfAttachments = []; // Array of { dataUrl, hex, width, height, name, title }
 
@@ -13174,9 +13190,70 @@ window.PDFGenerator = (function () {
     } catch (e) {}
   }
 
+  function makeQuoteRecordId() {
+    return "qrec-" + Date.now().toString(36) + "-" + Math.random().toString(36).slice(2, 7);
+  }
+
+  function generateNewQuoteNumber() {
+    const today = new Date().toISOString().slice(0, 10).replace(/-/g, "").slice(2);
+    const existing = new Set(getSavedQuotes().map((q) => String(q.quoteNumber || "").trim()));
+    const currentVal = String((document.getElementById("quote-number") || {}).value || "").trim();
+    if (currentVal) existing.add(currentVal);
+    for (let tries = 0; tries < 50; tries++) {
+      const candidate = "Q-" + today + "-" + Math.floor(100 + Math.random() * 900);
+      if (!existing.has(candidate)) return candidate;
+    }
+    return "Q-" + today + "-" + Math.floor(1000 + Math.random() * 9000);
+  }
+
+  function parseMoneyText(str) {
+    if (str === null || str === undefined) return null;
+    const cleaned = String(str).replace(/[^0-9.-]/g, "");
+    if (!cleaned || isNaN(Number(cleaned))) return null;
+    return Math.round(Number(cleaned) * 100) / 100;
+  }
+
+  function updateActiveQuoteBannerUI(statusMsg) {
+    const qNum = String((document.getElementById("quote-number") || {}).value || "").trim() || "Current Quote";
+    const isEditingSaved = !!activeSavedQuoteId;
+
+    const mainBanner = document.getElementById("active-quote-banner-main");
+    const mainText = document.getElementById("active-quote-banner-main-text");
+    if (mainBanner) mainBanner.style.display = isEditingSaved ? "flex" : "none";
+    if (mainText) mainText.textContent = `Editing Saved Quote #${qNum} (saves update in-place)`;
+
+    const prevBanner = document.getElementById("active-quote-banner-preview");
+    const prevText = document.getElementById("active-quote-banner-preview-text");
+    const autoStatus = document.getElementById("sheet-autosave-status");
+    if (prevBanner) prevBanner.style.display = isEditingSaved ? "flex" : "none";
+    if (prevText) prevText.textContent = `Editing Saved Quote #${qNum} — edits update this quote in-place`;
+    if (autoStatus && statusMsg !== undefined) autoStatus.textContent = statusMsg;
+
+    const btnSaveMain = document.getElementById("btn-save-quote");
+    if (btnSaveMain) btnSaveMain.textContent = isEditingSaved ? "Save Changes to Quote" : "Save to Pricing History";
+    const btnSavePrev = document.getElementById("btn-save-quote-preview");
+    if (btnSavePrev) btnSavePrev.textContent = isEditingSaved ? "Save Edits to Quote" : "Save to History";
+  }
+
   function getSavedQuotes() {
     try {
-      return JSON.parse(localStorage.getItem(SAVED_KEY) || "[]");
+      const parsed = JSON.parse(localStorage.getItem(SAVED_KEY) || "[]");
+      let mutated = false;
+      if (Array.isArray(parsed)) {
+        parsed.forEach((item, idx) => {
+          if (item && !item.id) {
+            item.id = `qrec-legacy-${idx}-${String(item.savedAt || Date.now()).replace(/[^a-zA-Z0-9]/g, "")}`;
+            mutated = true;
+          }
+        });
+        if (mutated) {
+          try {
+            localStorage.setItem(SAVED_KEY, JSON.stringify(parsed));
+          } catch (e) {}
+        }
+        return parsed;
+      }
+      return [];
     } catch (e) {
       return [];
     }
@@ -13210,6 +13287,9 @@ window.PDFGenerator = (function () {
     function restoreQuoteByIndex(idx, openPreview) {
       const q = list[idx];
       if (!q) return;
+      activeSavedQuoteId = q.id || makeQuoteRecordId();
+      quoteSheetEditMode = false;
+      quoteSheetHasCustomEdits = false;
       Object.assign(state, q.savedState);
       state.accessoryQtys = q.savedState.accessoryQtys || {};
       state.optionalAccessories = q.savedState.optionalAccessories || {};
@@ -13270,8 +13350,47 @@ window.PDFGenerator = (function () {
 
       renderCustomItemsList();
       updateUI();
+
+      // Restore custom Tab 2 sheet edits if this quote had them
+      const sheetEl = document.getElementById("printable-quote-sheet");
+      if (q.hasCustomSheetEdits && q.customSheetHTML && sheetEl) {
+        sheetEl.innerHTML = q.customSheetHTML;
+        quoteSheetHasCustomEdits = true;
+      } else {
+        renderPrintableQuoteSheet(computeQuoteState(), true);
+      }
+      if (typeof window._applySheetEditModeUI === "function") window._applySheetEditModeUI();
+      updateActiveQuoteBannerUI(q.hasCustomSheetEdits ? "✓ Restored custom sheet edits" : "");
       switchTab(openPreview ? "tab-pdf-preview" : "tab-configurator");
-      showToast(`Loaded Quote ${q.quoteNumber || ""}`);
+      showToast(`Editing Quote ${q.quoteNumber || ""} (saves will update this quote)`);
+    }
+
+    function duplicateSavedQuoteByIndex(idx) {
+      const q = list[idx];
+      if (!q) return;
+      const newQNum = generateNewQuoteNumber();
+      const today = new Date().toISOString().slice(0, 10);
+      const clone = JSON.parse(JSON.stringify(q));
+      clone.id = makeQuoteRecordId();
+      clone.quoteNumber = newQNum;
+      clone.date = today;
+      clone.savedAt = new Date().toISOString();
+      if (clone.hasCustomSheetEdits && clone.customSheetHTML) {
+        const tmp = document.createElement("div");
+        tmp.innerHTML = clone.customSheetHTML;
+        const qNumEl = tmp.querySelector('[data-pdf-field="quoteNumber"]');
+        if (qNumEl) qNumEl.textContent = `Quote #${newQNum}`;
+        const qDateEl = tmp.querySelector('[data-pdf-field="quoteDate"]');
+        if (qDateEl) qDateEl.textContent = `Date: ${today}`;
+        clone.customSheetHTML = tmp.innerHTML;
+      }
+      list.unshift(clone);
+      try {
+        localStorage.setItem(SAVED_KEY, JSON.stringify(list.slice(0, 500)));
+      } catch (e) {}
+      renderSavedQuotes();
+      restoreQuoteByIndex(0, false);
+      showToast(`Duplicated as New Quote #${newQNum}`);
     }
 
     container.innerHTML = `
@@ -13295,9 +13414,13 @@ window.PDFGenerator = (function () {
                 ({ q, origIdx }) => {
                   const c = q.customer || {};
                   const subInfo = [c.zip, c.phone].filter(Boolean).join(" • ");
+                  const customBadge = q.hasCustomSheetEdits
+                    ? `<div style="margin-top: 2px;"><span style="display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #fdf4e7; color: #8f4f10; border: 1px solid #f0cfa4;">Custom Edits</span></div>`
+                    : "";
+                  const isCurrent = activeSavedQuoteId && q.id === activeSavedQuoteId;
                   return `
-              <tr>
-                <td><strong>${q.quoteNumber || "—"}</strong></td>
+              <tr${isCurrent ? ' style="background: #f0f6ff;"' : ""}>
+                <td><strong>${q.quoteNumber || "—"}</strong>${customBadge}</td>
                 <td>${q.date || "—"}</td>
                 <td>
                   <div>${q.customerName || "Internal Quote"}</div>
@@ -13308,8 +13431,9 @@ window.PDFGenerator = (function () {
                 <td>${q.gableSidesText || `${q.gables} Gable(s)`}</td>
                 <td><strong style="color: var(--primary);">${fmtMoney(q.grandTotal)} USD</strong></td>
                 <td style="white-space: nowrap;">
-                  <button type="button" class="btn btn-outline btn-sm" data-restore-idx="${origIdx}">Load</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-restore-idx="${origIdx}" title="Load and edit this quote in-place">Edit</button>
                   <button type="button" class="btn btn-outline btn-sm" data-preview-idx="${origIdx}">Sheet / PDF</button>
+                  <button type="button" class="btn btn-outline btn-sm" data-duplicate-idx="${origIdx}" title="Create a copy with a brand-new Quote #">Duplicate</button>
                   <button type="button" class="btn btn-outline btn-sm" style="color: var(--danger); border-color: #fecaca;" data-delete-idx="${origIdx}">Delete</button>
                 </td>
               </tr>
@@ -13334,17 +13458,29 @@ window.PDFGenerator = (function () {
       });
     });
 
+    container.querySelectorAll("[data-duplicate-idx]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        duplicateSavedQuoteByIndex(Number(e.currentTarget.getAttribute("data-duplicate-idx")));
+      });
+    });
+
     container.querySelectorAll("[data-delete-idx]").forEach((btn) => {
       btn.addEventListener("click", (e) => {
         const idx = Number(e.currentTarget.getAttribute("data-delete-idx"));
+        const removed = list[idx];
         list.splice(idx, 1);
+        if (removed && removed.id && removed.id === activeSavedQuoteId) {
+          activeSavedQuoteId = null;
+          updateActiveQuoteBannerUI("");
+        }
         localStorage.setItem(SAVED_KEY, JSON.stringify(list));
         renderSavedQuotes();
       });
     });
   }
 
-  function handleSaveQuote(silent) {
+  function handleSaveQuote(silent, opts) {
+    const options = opts || {};
     const qs = computeQuoteState();
     const list = getSavedQuotes();
     const gSides = [];
@@ -13360,14 +13496,33 @@ window.PDFGenerator = (function () {
     const optionalAccessoriesSummary = (qs.allOptionalItems || qs.optionalAccessories || [])
       .map((a) => `${a.name} (+${fmtMoney(a.total)})`)
       .join("; ");
-    const depAmt = Math.round(qs.pricing.grandTotal * 0.35);
 
-    list.unshift({
+    // Capture custom Tab 2 edits if present
+    const sheetEl = document.getElementById("printable-quote-sheet");
+    const hasCustomEdits = !!quoteSheetHasCustomEdits && !!sheetEl;
+    const sheetOverrides = hasCustomEdits ? extractEditedSheetOverrides() : null;
+    const editedTotalNum = sheetOverrides && sheetOverrides.grandTotalText
+      ? parseMoneyText(sheetOverrides.grandTotalText)
+      : null;
+    const effectiveGrandTotal = editedTotalNum !== null ? editedTotalNum : qs.pricing.grandTotal;
+    const depAmt = Math.round(effectiveGrandTotal * 0.35);
+    const effectiveQuoteNum = (sheetOverrides && sheetOverrides.quoteNumber) || qs.quoteMeta.quoteNumber;
+    const effectiveCustName = (sheetOverrides && sheetOverrides.custName && sheetOverrides.custName !== "—")
+      ? sheetOverrides.custName
+      : qs.customer.name;
+
+    const existingIdx = (!options.forceNew && activeSavedQuoteId)
+      ? list.findIndex((item) => item && item.id === activeSavedQuoteId)
+      : -1;
+    const recordId = existingIdx >= 0 ? list[existingIdx].id : makeQuoteRecordId();
+
+    const record = {
+      id: recordId,
       savedAt: new Date().toISOString(),
-      quoteNumber: qs.quoteMeta.quoteNumber,
-      date: qs.quoteMeta.date,
-      preparedBy: qs.quoteMeta.preparedBy,
-      customerName: qs.customer.name,
+      quoteNumber: effectiveQuoteNum,
+      date: (sheetOverrides && sheetOverrides.quoteDate && sheetOverrides.quoteDate !== "—") || qs.quoteMeta.date,
+      preparedBy: (sheetOverrides && sheetOverrides.preparedBy) || qs.quoteMeta.preparedBy,
+      customerName: effectiveCustName,
       customer: qs.customer,
       frameType: qs.modelData.frameType,
       model: qs.modelData.model,
@@ -13385,18 +13540,59 @@ window.PDFGenerator = (function () {
       discountAmount: qs.pricing.discountAmount || 0,
       freightAmount: qs.pricing.freightAmount || 0,
       escAmount: qs.pricing.escAmount || 0,
-      subtotal: Math.round((qs.pricing.grandTotal - qs.pricing.taxAmount) * 100) / 100,
+      subtotal: Math.round((effectiveGrandTotal - qs.pricing.taxAmount) * 100) / 100,
       taxAmount: qs.pricing.taxAmount,
-      grandTotal: qs.pricing.grandTotal,
+      grandTotal: effectiveGrandTotal,
       depositAmount: depAmt,
+      hasCustomSheetEdits: hasCustomEdits,
+      customSheetHTML: hasCustomEdits ? sheetEl.innerHTML : null,
       savedState: JSON.parse(JSON.stringify(state))
-    });
+    };
+
+    const wasUpdated = existingIdx >= 0;
+    if (wasUpdated) {
+      list[existingIdx] = record;
+    } else {
+      list.unshift(record);
+    }
+    activeSavedQuoteId = recordId;
+
     try {
       localStorage.setItem(SAVED_KEY, JSON.stringify(list.slice(0, 500)));
     } catch (e) {}
     renderSavedQuotes();
+    updateActiveQuoteBannerUI(options.autoSaved ? "✓ Auto-saved edits" : "✓ Saved");
     if (silent) return;
-    showToast(`Saved Quote ${qs.quoteMeta.quoteNumber} (${qs.modelData.frameType} ${qs.modelData.model}) — no email sent`);
+    showToast(
+      wasUpdated
+        ? `Updated Quote ${record.quoteNumber} in-place (${qs.modelData.frameType} ${qs.modelData.model})`
+        : `Saved New Quote ${record.quoteNumber} (${qs.modelData.frameType} ${qs.modelData.model}) — no email sent`
+    );
+  }
+
+  function handleDuplicateCurrentQuote() {
+    const newQNum = generateNewQuoteNumber();
+    const today = new Date().toISOString().slice(0, 10);
+    const qNumInput = document.getElementById("quote-number");
+    const qDateInput = document.getElementById("quote-date");
+    if (qNumInput) qNumInput.value = newQNum;
+    if (qDateInput) qDateInput.value = today;
+
+    if (quoteSheetHasCustomEdits) {
+      const sheetEl = document.getElementById("printable-quote-sheet");
+      if (sheetEl) {
+        const qNumEl = sheetEl.querySelector('[data-pdf-field="quoteNumber"]');
+        if (qNumEl) qNumEl.textContent = `Quote #${newQNum}`;
+        const qDateEl = sheetEl.querySelector('[data-pdf-field="quoteDate"]');
+        if (qDateEl) qDateEl.textContent = `Date: ${today}`;
+      }
+    } else {
+      renderPrintableQuoteSheet(computeQuoteState(), true);
+    }
+
+    activeSavedQuoteId = null;
+    handleSaveQuote(false, { forceNew: true });
+    showToast(`Duplicated as New Quote #${newQNum}`);
   }
 
   function switchTab(tabId) {
@@ -13532,11 +13728,14 @@ window.PDFGenerator = (function () {
         const notesEl = document.getElementById("input-notes");
         if (notesEl) notesEl.value = "";
 
-        // 3. Clear uploaded images, PDF attachments & custom sheet text edits
+        // 3. Clear uploaded images, PDF attachments, active saved quote link & custom sheet text edits
+        activeSavedQuoteId = null;
+        clearTimeout(sheetAutoSaveTimer);
         uploadedCustomImage = null;
         pdfAttachments = [];
         quoteSheetEditMode = false;
         quoteSheetHasCustomEdits = false;
+        updateActiveQuoteBannerUI("");
         const bannerEl = document.getElementById("quote-email-status-banner");
         if (bannerEl) bannerEl.style.display = "none";
 
@@ -14083,11 +14282,16 @@ window.PDFGenerator = (function () {
     const btnSaveQuotePreview = document.getElementById("btn-save-quote-preview");
     if (btnSaveQuotePreview) {
       btnSaveQuotePreview.addEventListener("click", () => {
-        updateSummariesOnly();
+        clearTimeout(sheetAutoSaveTimer);
+        if (!quoteSheetHasCustomEdits) updateSummariesOnly();
         handleSaveQuote(false);
         showInternalSavedBanner(computeQuoteState());
       });
     }
+    const btnDupMain = document.getElementById("btn-duplicate-quote-main");
+    if (btnDupMain) btnDupMain.addEventListener("click", handleDuplicateCurrentQuote);
+    const btnDupPreview = document.getElementById("btn-duplicate-quote-preview");
+    if (btnDupPreview) btnDupPreview.addEventListener("click", handleDuplicateCurrentQuote);
 
     const btnViewSheet = document.getElementById("btn-view-pdf-sheet");
     if (btnViewSheet) {
@@ -14137,12 +14341,20 @@ window.PDFGenerator = (function () {
         btnResetSheetEdits.style.display = quoteSheetEditMode || quoteSheetHasCustomEdits ? "inline-flex" : "none";
       }
     }
+    window._applySheetEditModeUI = applySheetEditModeUI;
 
     if (sheetEl) {
       sheetEl.addEventListener("input", () => {
         if (quoteSheetEditMode) {
           quoteSheetHasCustomEdits = true;
           if (btnResetSheetEdits) btnResetSheetEdits.style.display = "inline-flex";
+          if (activeSavedQuoteId) {
+            updateActiveQuoteBannerUI("Saving edits...");
+            clearTimeout(sheetAutoSaveTimer);
+            sheetAutoSaveTimer = setTimeout(() => {
+              handleSaveQuote(true, { autoSaved: true });
+            }, 500);
+          }
         }
       });
     }
@@ -14154,17 +14366,27 @@ window.PDFGenerator = (function () {
         if (quoteSheetEditMode) {
           showToast("Edit Mode ON — Click any text on the quote sheet to edit");
         } else {
-          showToast("Finished editing text (custom edits preserved until Reset)");
+          if (activeSavedQuoteId && quoteSheetHasCustomEdits) {
+            clearTimeout(sheetAutoSaveTimer);
+            handleSaveQuote(true, { autoSaved: true });
+            showToast("Finished editing text (custom edits saved to quote)");
+          } else {
+            showToast("Finished editing text (click Save Edits to Quote to keep in history)");
+          }
         }
       });
     }
 
     if (btnResetSheetEdits) {
       btnResetSheetEdits.addEventListener("click", () => {
+        clearTimeout(sheetAutoSaveTimer);
         quoteSheetEditMode = false;
         quoteSheetHasCustomEdits = false;
         applySheetEditModeUI();
         renderPrintableQuoteSheet(computeQuoteState(), true);
+        if (activeSavedQuoteId) {
+          handleSaveQuote(true);
+        }
         showToast("Reset quote sheet text to configurator values");
       });
     }
@@ -14676,6 +14898,8 @@ window.PDFGenerator = (function () {
         try {
           localStorage.removeItem(SAVED_KEY);
         } catch (e) {}
+        activeSavedQuoteId = null;
+        updateActiveQuoteBannerUI("");
         renderSavedQuotes();
         showToast("Cleared saved quotes");
       });
