@@ -9868,7 +9868,9 @@ window.PDFGenerator = (function () {
       const bal65 = pricing.grandTotal - dep35;
       summaryRows.push({ label: "Material Retail Cost:", value: formatMoney(matRetail) });
       if (pricing.discountAmount > 0) {
-        summaryRows.push({ label: `Discount (${pricing.discountLabel}):`, value: "-" + formatMoney(pricing.discountAmount) });
+        const afterDiscSO = Math.max(0, matRetail - pricing.discountAmount);
+        summaryRows.push({ label: `Discount Total (${pricing.discountLabel}):`, value: "-" + formatMoney(pricing.discountAmount) });
+        summaryRows.push({ label: "Total After Discount:", value: formatMoney(afterDiscSO) });
       }
       const fZip = customer && customer.zip ? ` (${customer.zip})` : "";
       summaryRows.push({ label: `**Freight Charges${fZip}:`, value: pricing.freightAmount > 0 ? formatMoney(pricing.freightAmount) : "N/A" });
@@ -9890,7 +9892,16 @@ window.PDFGenerator = (function () {
         });
       }
       if (pricing.discountAmount > 0) {
-        summaryRows.push({ label: `Discount (${pricing.discountLabel}):`, value: "-" + formatMoney(pricing.discountAmount) });
+        const preDiscSubPdf = Math.round(
+          (pricing.roomSubtotal || 0) +
+          (pricing.glazingTotal || 0) +
+          (pricing.accessoriesTotal || 0) +
+          (pricing.customItemsTotal || 0)
+        );
+        const afterDiscTotPdf = Math.max(0, preDiscSubPdf - pricing.discountAmount);
+        summaryRows.push({ label: "Subtotal:", value: formatMoney(preDiscSubPdf) });
+        summaryRows.push({ label: `Discount Total (${pricing.discountLabel}):`, value: "-" + formatMoney(pricing.discountAmount) });
+        summaryRows.push({ label: "Total After Discount:", value: formatMoney(afterDiscTotPdf) });
       }
       if (pricing.freightAmount > 0) {
         const fZip = customer && customer.zip ? ` (${customer.zip})` : "";
@@ -12999,15 +13010,32 @@ window.PDFGenerator = (function () {
             ${glazingRowsHTML}
             ${accRowsHTML}
             ${customRowsHTML}
-            ${
-              pricing.discountAmount > 0
-                ? `<tr>
-                    <td><div class="item-main">Discount (${pricing.discountLabel})</div></td>
+            ${(() => {
+              if (!(pricing.discountAmount > 0)) return "";
+              const preDiscSub = Math.round(
+                (pricing.roomSubtotal || 0) +
+                (pricing.glazingTotal || 0) +
+                (pricing.accessoriesTotal || 0) +
+                (pricing.customItemsTotal || 0)
+              );
+              const afterDiscTot = Math.max(0, preDiscSub - pricing.discountAmount);
+              return `
+                  <tr style="background: #f8fafc;">
+                    <td><div class="item-main">Subtotal</div></td>
+                    <td>Before Discount</td>
+                    <td class="num"><strong>${fmtMoney(preDiscSub)}</strong></td>
+                  </tr>
+                  <tr>
+                    <td><div class="item-main">Discount Total (${pricing.discountLabel})</div></td>
                     <td>Applied Discount</td>
                     <td class="num" style="color: var(--danger);"><strong>-${fmtMoney(pricing.discountAmount)}</strong></td>
-                  </tr>`
-                : ""
-            }
+                  </tr>
+                  <tr style="background: #eef4fc;">
+                    <td><div class="item-main" style="color: var(--primary);">Total After Discount</div></td>
+                    <td>Discounted Subtotal</td>
+                    <td class="num" style="color: var(--primary);"><strong>${fmtMoney(afterDiscTot)}</strong></td>
+                  </tr>`;
+            })()}
             ${
               pricing.freightAmount > 0
                 ? `<tr>
@@ -13659,11 +13687,28 @@ window.PDFGenerator = (function () {
     }
 
     if (pricing.discountAmount > 0) {
+      const preDiscSubLive = Math.round(
+        (pricing.roomSubtotal || 0) +
+        (pricing.glazingTotal || 0) +
+        (pricing.accessoriesTotal || 0) +
+        (pricing.customItemsTotal || 0)
+      );
+      const afterDiscTotLive = Math.max(0, preDiscSubLive - pricing.discountAmount);
       rows.push(`
+        <tr style="background: #f8fafc;">
+          <td><div class="item-main">Subtotal</div></td>
+          <td>Before Discount</td>
+          <td class="num"><strong>${fmtMoney(preDiscSubLive)}</strong></td>
+        </tr>
         <tr>
-          <td><div class="item-main">Discount (${pricing.discountLabel})</div></td>
+          <td><div class="item-main">Discount Total (${pricing.discountLabel})</div></td>
           <td>Discount</td>
           <td class="num" style="color: var(--danger);"><strong>-${fmtMoney(pricing.discountAmount)}</strong></td>
+        </tr>
+        <tr style="background: #eef4fc;">
+          <td><div class="item-main" style="color: var(--primary);">Total After Discount</div></td>
+          <td>After Discount</td>
+          <td class="num" style="color: var(--primary);"><strong>${fmtMoney(afterDiscTotLive)}</strong></td>
         </tr>
       `);
     }
