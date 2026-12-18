@@ -1794,6 +1794,14 @@ select option:disabled {
                 <div id="preview-3d-caption" style="position: absolute; bottom: 7px; right: 10px; background: rgba(255, 255, 255, 0.9); color: var(--primary); font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 999px; pointer-events: none; z-index: 5;"></div>
               </div>
 
+              <div id="use-3d-on-quote-bar" style="width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; margin-top: 8px; padding: 6px 10px; border-radius: 6px; background: var(--bg-subtle); border: 1px solid var(--border);">
+                <label class="checkbox-label" style="font-size: 12px; font-weight: 600; color: var(--primary); margin: 0;">
+                  <input type="checkbox" id="chk-use-3d-on-quote" />
+                  <span>Use 3D View Image on Quote Sheet &amp; PDF (last orientation)</span>
+                </label>
+                <span id="lbl-3d-quote-status" style="font-size: 11px; color: var(--text-muted);">Using 2D CAD Drawing</span>
+              </div>
+
               <div class="diagram-svg-wrap" id="svg-profile-container" style="display: none;"></div>
 
               <div id="custom-image-container" style="display: none; width: 100%; min-height: 240px; border: 1.5px dashed var(--border); border-radius: 8px; background: var(--bg-subtle); padding: 14px; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center;">
@@ -10491,6 +10499,8 @@ window.PDFGenerator = (function () {
   };
 
   let uploadedCustomImage = null; // { dataUrl, hex, width, height, name, useOnQuote }
+  let use3DImageOnQuote = false;
+  let captured3DImage = null; // { dataUrl, hex, width, height, name, useOnQuote: true }
   let quoteSheetEditMode = false;
   let quoteSheetHasCustomEdits = false;
   let activeSavedQuoteId = null; // Tracks loaded/saved quote record so edits update in-place
@@ -11204,7 +11214,8 @@ window.PDFGenerator = (function () {
       optionalRoomOptions,
       allOptionalItems,
       customItems: state.customItems,
-      customImage: uploadedCustomImage,
+      customImage: (use3DImageOnQuote && captured3DImage) ? captured3DImage : uploadedCustomImage,
+      use3DImageOnQuote: !!(use3DImageOnQuote && captured3DImage),
       pdfOrientation,
       pdfAttachments,
       isSalesOrder: !!state.isSalesOrder,
@@ -12922,7 +12933,7 @@ window.PDFGenerator = (function () {
         </div>
 
         <div class="quote-box" style="display: flex; flex-direction: column; overflow: hidden;">
-          <div class="quote-box-title">Architectural Cross-Section Profile</div>
+          <div class="quote-box-title">${quoteState.use3DImageOnQuote ? "3D Architectural View" : "Architectural Cross-Section Profile"}</div>
           <div class="quote-box-content" style="flex: 1; display: flex; align-items: center; justify-content: center; padding: 8px 10px; overflow: hidden;">
             <div class="sheet-cad-box" style="width: 100%; height: 195px; overflow: hidden;">
               ${buildArchitecturalSVG(quoteState, true)}
@@ -13838,7 +13849,50 @@ window.PDFGenerator = (function () {
     };
   }
 
+  function capture3DViewForQuote(forceRender) {
+    const wrap3d = document.getElementById("preview-3d-wrap");
+    const cfgTab = document.getElementById("tab-configurator");
+    const isVisible =
+      cfgTab && cfgTab.classList.contains("active") &&
+      wrap3d && wrap3d.style.display !== "none" &&
+      wrap3d.clientWidth > 20 && wrap3d.clientHeight > 20;
+    if (!isVisible) return captured3DImage;
+    try {
+      let snap = null;
+      if (window.__LOVABLE_THREE_3D && typeof window.__LOVABLE_THREE_3D.captureSnapshot === "function") {
+        snap = window.__LOVABLE_THREE_3D.captureSnapshot();
+      } else {
+        const fbCanvas = document.getElementById("greenhouse-3d-canvas");
+        if (fbCanvas && fbCanvas.width > 0 && fbCanvas.height > 0) {
+          const dataUrl = fbCanvas.toDataURL("image/jpeg", 0.9);
+          const b64 = dataUrl.split(",")[1] || "";
+          const bin = atob(b64);
+          let hex = "";
+          for (let i = 0; i < bin.length; i++) {
+            hex += bin.charCodeAt(i).toString(16).padStart(2, "0");
+          }
+          snap = { dataUrl, hex, width: fbCanvas.width, height: fbCanvas.height, name: "3D View Snapshot", useOnQuote: true };
+        }
+      }
+      if (snap && snap.dataUrl) {
+        captured3DImage = snap;
+        if (forceRender) {
+          renderPrintableQuoteSheet(computeQuoteState(), false);
+        }
+      }
+    } catch (e) {}
+    return captured3DImage;
+  }
+  window.__ON_3D_ORIENTATION_CHANGE = () => {
+    if (use3DImageOnQuote) {
+      capture3DViewForQuote(true);
+    }
+  };
+
   function handleDownloadPDF() {
+    if (use3DImageOnQuote) {
+      capture3DViewForQuote(false);
+    }
     const quoteState = computeQuoteState();
     const editedOverrides = extractEditedSheetOverrides();
     if (editedOverrides) {
@@ -14385,12 +14439,18 @@ window.PDFGenerator = (function () {
   }
 
   function switchTab(tabId) {
+    if (tabId === "tab-pdf-preview" && use3DImageOnQuote) {
+      capture3DViewForQuote(false);
+    }
     document.querySelectorAll(".tab-panel").forEach((p) => {
       p.classList.toggle("active", p.id === tabId);
     });
     document.querySelectorAll(".nav-tab").forEach((t) => {
       t.classList.toggle("active", t.getAttribute("data-tab") === tabId);
     });
+    if (tabId === "tab-pdf-preview" && use3DImageOnQuote && !quoteSheetHasCustomEdits) {
+      renderPrintableQuoteSheet(computeQuoteState(), true);
+    }
   }
 
   function init() {
@@ -14524,6 +14584,12 @@ window.PDFGenerator = (function () {
         activeSavedQuoteId = null;
         clearTimeout(sheetAutoSaveTimer);
         uploadedCustomImage = null;
+        use3DImageOnQuote = false;
+        captured3DImage = null;
+        const chk3dReset = document.getElementById("chk-use-3d-on-quote");
+        if (chk3dReset) chk3dReset.checked = false;
+        const lbl3dReset = document.getElementById("lbl-3d-quote-status");
+        if (lbl3dReset) lbl3dReset.textContent = "Using 2D CAD Drawing";
         pdfAttachments = [];
         quoteSheetEditMode = false;
         quoteSheetHasCustomEdits = false;
@@ -16648,10 +16714,55 @@ window.PDFGenerator = (function () {
       });
     }
     const chkUseCustomImg = document.getElementById("chk-use-custom-img-on-quote");
+    const chkUse3DOnQuote = document.getElementById("chk-use-3d-on-quote");
+    const lbl3DQuoteStatus = document.getElementById("lbl-3d-quote-status");
+
+    function update3DQuoteStatusUI() {
+      if (chkUse3DOnQuote) chkUse3DOnQuote.checked = !!use3DImageOnQuote;
+      if (lbl3DQuoteStatus) {
+        if (use3DImageOnQuote) {
+          lbl3DQuoteStatus.textContent = "✓ Using 3D View (last orientation)";
+          lbl3DQuoteStatus.style.color = "#166534";
+          lbl3DQuoteStatus.style.fontWeight = "700";
+        } else if (uploadedCustomImage && uploadedCustomImage.useOnQuote) {
+          lbl3DQuoteStatus.textContent = "Using Uploaded Image";
+          lbl3DQuoteStatus.style.color = "var(--primary)";
+          lbl3DQuoteStatus.style.fontWeight = "600";
+        } else {
+          lbl3DQuoteStatus.textContent = "Using 2D CAD Drawing";
+          lbl3DQuoteStatus.style.color = "var(--text-muted)";
+          lbl3DQuoteStatus.style.fontWeight = "400";
+        }
+      }
+    }
+
+    if (chkUse3DOnQuote) {
+      chkUse3DOnQuote.addEventListener("change", (e) => {
+        use3DImageOnQuote = e.target.checked;
+        if (use3DImageOnQuote) {
+          if (uploadedCustomImage) {
+            uploadedCustomImage.useOnQuote = false;
+            if (chkUseCustomImg) chkUseCustomImg.checked = false;
+          }
+          setPreviewMode("3d");
+          capture3DViewForQuote(false);
+          showToast("Quote & PDF will use the 3D view in its last orientation");
+        } else {
+          showToast("Switched quote image back to 2D CAD drawing");
+        }
+        update3DQuoteStatusUI();
+        updateSummariesOnly();
+      });
+    }
+
     if (chkUseCustomImg) {
       chkUseCustomImg.addEventListener("change", (e) => {
         if (uploadedCustomImage) {
           uploadedCustomImage.useOnQuote = e.target.checked;
+          if (e.target.checked) {
+            use3DImageOnQuote = false;
+          }
+          update3DQuoteStatusUI();
           updateSummariesOnly();
         }
       });
@@ -16694,6 +16805,8 @@ window.PDFGenerator = (function () {
                 name: file.name,
                 useOnQuote: true
               };
+              use3DImageOnQuote = false;
+              update3DQuoteStatusUI();
               setPreviewMode("custom-img");
               refreshCustomImagePreviewUI();
               updateSummariesOnly();
@@ -17321,15 +17434,59 @@ window.PDFGenerator = (function () {
     }
     animate();
 
+    controls.addEventListener("end", () => {
+      if (typeof window.__ON_3D_ORIENTATION_CHANGE === "function") {
+        window.__ON_3D_ORIENTATION_CHANGE();
+      }
+    });
+
     window.__LOVABLE_THREE_3D = {
       ready: true,
-      update: buildRoomFromQuote,
+      update: (qs) => {
+        buildRoomFromQuote(qs);
+        if (typeof window.__ON_3D_ORIENTATION_CHANGE === "function") {
+          setTimeout(() => window.__ON_3D_ORIENTATION_CHANGE(), 60);
+        }
+      },
+      captureSnapshot: () => {
+        try {
+          controls.update();
+          updateDynamicDimensions();
+          renderer.render(scene, camera);
+          const src = renderer.domElement;
+          if (!src || !src.width || !src.height) return null;
+          const maxSide = 1000;
+          const scale = Math.min(1, maxSide / Math.max(src.width, src.height));
+          const w = Math.max(1, Math.round(src.width * scale));
+          const h = Math.max(1, Math.round(src.height * scale));
+          const c = document.createElement("canvas");
+          c.width = w;
+          c.height = h;
+          const cx = c.getContext("2d");
+          cx.fillStyle = "#ffffff";
+          cx.fillRect(0, 0, w, h);
+          cx.drawImage(src, 0, 0, w, h);
+          const dataUrl = c.toDataURL("image/jpeg", 0.9);
+          const b64 = dataUrl.split(",")[1] || "";
+          const bin = atob(b64);
+          let hex = "";
+          for (let i = 0; i < bin.length; i++) {
+            hex += bin.charCodeAt(i).toString(16).padStart(2, "0");
+          }
+          return { dataUrl, hex, width: w, height: h, name: "3D View Snapshot", useOnQuote: true };
+        } catch (e) {
+          return null;
+        }
+      },
       zoomBy: (factor) => {
         const offset = camera.position.clone().sub(controls.target).multiplyScalar(factor);
         const len = offset.length();
         if (len > 4 && len < 180) {
           camera.position.copy(controls.target).add(offset);
           controls.update();
+          if (typeof window.__ON_3D_ORIENTATION_CHANGE === "function") {
+            window.__ON_3D_ORIENTATION_CHANGE();
+          }
         }
       },
       setView: (preset) => {
@@ -17346,6 +17503,9 @@ window.PDFGenerator = (function () {
           camera.position.copy(controls.target).addScaledVector(dir, currentDist);
         }
         controls.update();
+        if (typeof window.__ON_3D_ORIENTATION_CHANGE === "function") {
+          window.__ON_3D_ORIENTATION_CHANGE();
+        }
       }
     };
 
