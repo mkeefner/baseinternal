@@ -12763,7 +12763,47 @@ window.PDFGenerator = (function () {
   }
 
   function renderPrintableQuoteSheet(quoteState, forceRender) {
-    if (!forceRender && (quoteSheetEditMode || quoteSheetHasCustomEdits)) return;
+    if (!forceRender && quoteSheetEditMode) return;
+    const sheet = document.getElementById("printable-quote-sheet");
+    if (!sheet) return;
+
+    // Preserve any specific Tab 2 fields, rows, or notes edited by the user while syncing new Tab 1 items
+    let savedInlineEdits = null;
+    if (!forceRender && quoteSheetHasCustomEdits) {
+      const tagged = sheet.querySelectorAll('[data-user-edited="true"]');
+      if (tagged.length === 0) return; // Legacy custom-edited sheet without per-element markers: keep frozen
+      const prevBaseTotal = Number(sheet.getAttribute("data-base-grand-total"));
+      const pricingChanged = !isNaN(prevBaseTotal) && prevBaseTotal !== quoteState.pricing.grandTotal;
+      const fields = {};
+      const rows = {};
+      const optRows = {};
+      let notesHTML = null;
+      tagged.forEach((el) => {
+        if (el.id === "sheet-notes-content") {
+          notesHTML = el.innerHTML;
+          return;
+        }
+        const fKey = el.getAttribute("data-pdf-field");
+        if (fKey) {
+          if (pricingChanged && (fKey === "grandTotalText" || fKey === "depositText" || fKey === "remainingText")) {
+            return; // Let updated Tab 1 totals flow through when Freight/items changed
+          }
+          fields[fKey] = el.innerHTML;
+          return;
+        }
+        const rKey = el.getAttribute("data-row-key");
+        if (rKey) {
+          rows[rKey] = el.innerHTML;
+          return;
+        }
+        const oKey = el.getAttribute("data-opt-key");
+        if (oKey) {
+          optRows[oKey] = el.innerHTML;
+        }
+      });
+      savedInlineEdits = { fields, rows, optRows, notesHTML };
+    }
+
     const {
       company,
       customer,
@@ -12788,9 +12828,6 @@ window.PDFGenerator = (function () {
       notes
     } = quoteState;
 
-    const sheet = document.getElementById("printable-quote-sheet");
-    if (!sheet) return;
-
     const gableSides = [];
     if (gableLeft) gableSides.push("Left");
     if (gableRight) gableSides.push("Right");
@@ -12802,7 +12839,7 @@ window.PDFGenerator = (function () {
     let structuralRowHTML = "";
     if (modelData.frameType === "Sierra" && pricing.collarTiesCost > 0) {
       structuralRowHTML = `
-        <tr>
+        <tr data-row-key="structural">
           <td>
             <div class="item-main">Collar Ties (Sierra Evenspan)</div>
             <div class="item-sub">Automatically included for total number of bays (${bays} bays × ${fmtMoney(modelData.clearspanOrCollarTie)}/bay)</div>
@@ -12814,7 +12851,7 @@ window.PDFGenerator = (function () {
     } else if (modelData.frameType === "Geneva" && modelData.clearspanOrCollarTie > 0) {
       if (includeClearspan) {
         structuralRowHTML = `
-          <tr>
+          <tr data-row-key="structural">
             <td>
               <div class="item-main">Clearspan Structural Option (Included)</div>
               <div class="item-sub">3-Bay (${fmtMoney(modelData.clearspanOrCollarTie)}) + ${addBays} Add. Bays × ${fmtMoney(modelData.clearspanAddBay)}/bay</div>
@@ -12825,7 +12862,7 @@ window.PDFGenerator = (function () {
         `;
       } else {
         structuralRowHTML = `
-          <tr>
+          <tr data-row-key="structural">
             <td>
               <div class="item-main">Clearspan Structural Option (Optional Upgrade — Not Selected)</div>
               <div class="item-sub">Available for ${fmtMoney(pricing.clearspanAvailableCost)} [3-Bay ${fmtMoney(modelData.clearspanOrCollarTie)} + ${addBays} Add. Bays × ${fmtMoney(modelData.clearspanAddBay)}]</div>
@@ -12838,7 +12875,7 @@ window.PDFGenerator = (function () {
     }
 
     const finishRowHTML = `
-      <tr>
+      <tr data-row-key="finish">
         <td>
           <div class="item-main">Frame Finish: ${quoteState.finishLabel}</div>
           <div class="item-sub">${quoteState.finishFormulaText}</div>
@@ -12850,8 +12887,8 @@ window.PDFGenerator = (function () {
 
     const glazingRowsHTML = glazingLines
       .map(
-        (g) => `
-        <tr>
+        (g, gIdx) => `
+        <tr data-row-key="glazing-${gIdx}">
           <td>
             <div class="item-main">${g.title}</div>
             <div class="item-sub">${g.subtitle}</div>
@@ -12869,7 +12906,7 @@ window.PDFGenerator = (function () {
       .filter(isTopCustomOpt)
       .map(
         (acc) => `
-        <tr>
+        <tr data-row-key="acc-${acc.id || acc.name}">
           <td>
             <div class="item-main" style="font-size: ${String(acc.name || "").length > 48 ? "12px" : "13px"};">${acc.name}</div>
             <div class="item-sub">${acc.category}</div>
@@ -12885,7 +12922,7 @@ window.PDFGenerator = (function () {
       .filter((acc) => !isTopCustomOpt(acc))
       .map(
         (acc) => `
-        <tr>
+        <tr data-row-key="acc-${acc.id || acc.name}">
           <td>
             <div class="item-main">${acc.name}</div>
             <div class="item-sub">${acc.category}</div>
@@ -12899,11 +12936,11 @@ window.PDFGenerator = (function () {
 
     const customRowsHTML = customItems
       .filter((it) => !it.optional && it.name && (Number(it.price) || 0) !== 0)
-      .map((it) => {
+      .map((it, cIdx) => {
         const q = Number(it.qty) || 1;
         const p = Number(it.price) || 0;
         return `
-          <tr>
+          <tr data-row-key="custom-${cIdx}">
             <td>
               <div class="item-main">${it.name}</div>
               <div class="item-sub">Additional Custom Option</div>
@@ -12991,7 +13028,7 @@ window.PDFGenerator = (function () {
           </thead>
           <tbody id="sheet-main-breakdown-tbody">
             ${topCustomOptRowsHTML}
-            <tr>
+            <tr data-row-key="room-base">
               <td>
                 <div class="item-main">${modelData.frameType} Model ${modelData.model} — Total Price for ${bays}-Bays</div>
                 <div class="item-sub">${modelData.frameDesign}, ${modelData.pitch}, ${modelData.eaveType}, ${modelData.wallType} (Projection: ${modelData.projection} • Length: ${bayLengthText})</div>
@@ -12999,7 +13036,7 @@ window.PDFGenerator = (function () {
               <td>${bays}-Bays</td>
               <td class="num"><strong>${fmtMoney(pricing.roomBaseCost)}</strong></td>
             </tr>
-            <tr>
+            <tr data-row-key="gables">
               <td>
                 <div class="item-main">Gable Ends (Priced Individually)</div>
                 <div class="item-sub">${quoteState.gableOptional && gables > 0 ? "Quoted as Optional Add-On below (not in base total)" : gableText}</div>
@@ -13022,17 +13059,17 @@ window.PDFGenerator = (function () {
               );
               const afterDiscTot = Math.max(0, preDiscSub - pricing.discountAmount);
               return `
-                  <tr style="background: #f8fafc;">
+                  <tr data-row-key="discount-sub" style="background: #f8fafc;">
                     <td><div class="item-main">Subtotal</div></td>
                     <td>Before Discount</td>
                     <td class="num"><strong>${fmtMoney(preDiscSub)}</strong></td>
                   </tr>
-                  <tr>
+                  <tr data-row-key="discount-amt">
                     <td><div class="item-main">Discount Total (${pricing.discountLabel})</div></td>
                     <td>Applied Discount</td>
                     <td class="num" style="color: var(--danger);"><strong>-${fmtMoney(pricing.discountAmount)}</strong></td>
                   </tr>
-                  <tr style="background: #eef4fc;">
+                  <tr data-row-key="discount-after" style="background: #eef4fc;">
                     <td><div class="item-main" style="color: var(--primary);">Total After Discount</div></td>
                     <td>Discounted Subtotal</td>
                     <td class="num" style="color: var(--primary);"><strong>${fmtMoney(afterDiscTot)}</strong></td>
@@ -13040,7 +13077,7 @@ window.PDFGenerator = (function () {
             })()}
             ${
               pricing.freightAmount > 0
-                ? `<tr>
+                ? `<tr data-row-key="freight">
                     <td><div class="item-main">Freight${customer.zip ? ` (${customer.zip})` : ""}</div></td>
                     <td>Delivery</td>
                     <td class="num"><strong>${fmtMoney(pricing.freightAmount)}</strong></td>
@@ -13049,7 +13086,7 @@ window.PDFGenerator = (function () {
             }
             ${
               pricing.escAmount > 0
-                ? `<tr>
+                ? `<tr data-row-key="esc">
                     <td><div class="item-main">ESC</div></td>
                     <td>ESC</td>
                     <td class="num"><strong>${fmtMoney(pricing.escAmount)}</strong></td>
@@ -13058,7 +13095,7 @@ window.PDFGenerator = (function () {
             }
             ${
               pricing.taxAmount > 0
-                ? `<tr>
+                ? `<tr data-row-key="tax">
                     <td><div class="item-main">South Carolina Sales Tax (${pricing.taxRate}%)</div></td>
                     <td>SC Sales Tax</td>
                     <td class="num"><strong>${fmtMoney(pricing.taxAmount)}</strong></td>
@@ -13108,8 +13145,8 @@ window.PDFGenerator = (function () {
           <tbody id="sheet-optional-tbody">
             ${allOptionalItems
               .map(
-                (opt) => `
-              <tr style="background: #fffcf7;">
+                (opt, optIdx) => `
+              <tr data-opt-key="opt-${optIdx}-${String(opt.name || "").replace(/"/g, "")}" style="background: #fffcf7;">
                 <td>
                   <div class="item-main" style="color: #8f4f10;">${opt.name}</div>
                   <div class="item-sub">${opt.subtitle || opt.category}</div>
@@ -13327,6 +13364,40 @@ window.PDFGenerator = (function () {
         `;
       })()}
     `;
+
+    sheet.setAttribute("data-base-grand-total", String(pricing.grandTotal));
+
+    // Re-apply any specific Tab 2 inline edits on top of the freshly synced Tab 1 items
+    if (savedInlineEdits) {
+      Object.keys(savedInlineEdits.fields).forEach((fKey) => {
+        const el = sheet.querySelector(`[data-pdf-field="${fKey}"]`);
+        if (el) {
+          el.innerHTML = savedInlineEdits.fields[fKey];
+          el.setAttribute("data-user-edited", "true");
+        }
+      });
+      Object.keys(savedInlineEdits.rows).forEach((rKey) => {
+        const tr = sheet.querySelector(`tr[data-row-key="${CSS.escape(rKey)}"]`);
+        if (tr) {
+          tr.innerHTML = savedInlineEdits.rows[rKey];
+          tr.setAttribute("data-user-edited", "true");
+        }
+      });
+      Object.keys(savedInlineEdits.optRows).forEach((oKey) => {
+        const tr = sheet.querySelector(`tr[data-opt-key="${CSS.escape(oKey)}"]`);
+        if (tr) {
+          tr.innerHTML = savedInlineEdits.optRows[oKey];
+          tr.setAttribute("data-user-edited", "true");
+        }
+      });
+      if (savedInlineEdits.notesHTML !== null) {
+        const nEl = sheet.querySelector("#sheet-notes-content");
+        if (nEl) {
+          nEl.innerHTML = savedInlineEdits.notesHTML;
+          nEl.setAttribute("data-user-edited", "true");
+        }
+      }
+    }
   }
 
   function updateSummariesOnly() {
@@ -14125,8 +14196,13 @@ window.PDFGenerator = (function () {
       let mutated = false;
       if (Array.isArray(parsed)) {
         parsed.forEach((item, idx) => {
-          if (item && !item.id) {
+          if (!item) return;
+          if (!item.id) {
             item.id = `qrec-legacy-${idx}-${String(item.savedAt || Date.now()).replace(/[^a-zA-Z0-9]/g, "")}`;
+            mutated = true;
+          }
+          if (!item.date || item.date === true || /^(true|false|—|-)$/i.test(String(item.date).trim())) {
+            item.date = String(item.savedAt || new Date().toISOString()).slice(0, 10);
             mutated = true;
           }
         });
@@ -14471,7 +14547,7 @@ window.PDFGenerator = (function () {
       id: recordId,
       savedAt: new Date().toISOString(),
       quoteNumber: effectiveQuoteNum,
-      date: (sheetOverrides && sheetOverrides.quoteDate && sheetOverrides.quoteDate !== "—") || qs.quoteMeta.date,
+      date: (sheetOverrides && sheetOverrides.quoteDate && sheetOverrides.quoteDate !== "—") ? sheetOverrides.quoteDate : qs.quoteMeta.date,
       preparedBy: (sheetOverrides && sheetOverrides.preparedBy) || qs.quoteMeta.preparedBy,
       customerName: effectiveCustName,
       customer: qs.customer,
@@ -15314,6 +15390,21 @@ window.PDFGenerator = (function () {
       sheetEl.addEventListener("input", () => {
         if (quoteSheetEditMode) {
           quoteSheetHasCustomEdits = true;
+          try {
+            const sel = window.getSelection();
+            let node = sel && sel.anchorNode;
+            if (node && node.nodeType === 3) node = node.parentElement;
+            if (node && typeof node.closest === "function") {
+              const target =
+                node.closest("[data-pdf-field]") ||
+                node.closest("tr[data-row-key]") ||
+                node.closest("tr[data-opt-key]") ||
+                node.closest("#sheet-notes-content");
+              if (target && sheetEl.contains(target)) {
+                target.setAttribute("data-user-edited", "true");
+              }
+            }
+          } catch (e) {}
           if (btnResetSheetEdits) btnResetSheetEdits.style.display = "inline-flex";
           if (activeSavedQuoteId) {
             updateActiveQuoteBannerUI("Saving edits...");
@@ -15826,11 +15917,37 @@ window.PDFGenerator = (function () {
                 notes: ""
               };
 
+              let finalSavedState = reconstructedState;
+              const rawStateJson = pick(row, ["Saved_State_JSON", "SavedStateJSON"]);
+              if (rawStateJson) {
+                try {
+                  const parsedState = JSON.parse(rawStateJson);
+                  if (parsedState && typeof parsedState === "object") {
+                    finalSavedState = Object.assign({}, reconstructedState, parsedState);
+                  }
+                } catch (e) {}
+              }
+
+              const rawHasCustom = pick(row, ["Has_Custom_Edits", "HasCustomEdits"]);
+              let importedCustomHTML = pick(row, ["Custom_Sheet_HTML", "CustomSheetHTML"]) || null;
+              if (importedCustomHTML) {
+                const logoImgEl = document.querySelector("#printable-quote-sheet .quote-sheet-header img");
+                const logoSrc = (logoImgEl && logoImgEl.getAttribute("src")) || "";
+                if (logoSrc) {
+                  importedCustomHTML = importedCustomHTML.replace(/__FLORIAN_LOGO_SRC__/g, logoSrc);
+                }
+              }
+              const importedHasCustomEdits = !!importedCustomHTML || /^(yes|true|1)$/i.test(rawHasCustom || "");
+              const safeQuoteDate = (!quoteDate || /^true|false$/i.test(quoteDate))
+                ? String(savedAt || new Date().toISOString()).slice(0, 10)
+                : quoteDate;
+
               importedItems.push({
+                id: makeQuoteRecordId(),
                 savedAt,
                 quoteNumber,
-                date: quoteDate,
-                preparedBy: "",
+                date: safeQuoteDate,
+                preparedBy: pick(row, ["Prepared_By", "PreparedBy"]) || "",
                 customerName: custName,
                 customer: {
                   name: custName,
@@ -15861,7 +15978,9 @@ window.PDFGenerator = (function () {
                 taxAmount,
                 grandTotal,
                 depositAmount,
-                savedState: reconstructedState
+                hasCustomSheetEdits: importedHasCustomEdits,
+                customSheetHTML: importedCustomHTML,
+                savedState: finalSavedState
               });
               addedCount++;
             }
@@ -15889,12 +16008,13 @@ window.PDFGenerator = (function () {
         return;
       }
       const headers = [
-        "Saved_At", "Quote_Date", "Quote_Number", "Customer_Name", "Customer_Email",
+        "Saved_At", "Quote_Date", "Quote_Number", "Prepared_By", "Customer_Name", "Customer_Email",
         "Customer_Phone", "Customer_Address", "Customer_City", "Customer_State_Prov", "Customer_Zip_Postal",
         "Frame_Type", "Model", "Frame_Design", "Pitch", "Bays", "Bays_Length",
         "Gables", "Finish", "Glazing_Summary", "Accessories_Summary", "Optional_Accessories",
         "Discount_Pct", "Discount_Amount", "Freight", "ESC",
-        "Subtotal", "SC_Tax", "Total_Quote", "Deposit_35", "Currency"
+        "Subtotal", "SC_Tax", "Total_Quote", "Deposit_35", "Currency",
+        "Has_Custom_Edits", "Saved_State_JSON", "Custom_Sheet_HTML"
       ];
       const rows = quotesToExport.map((q) => {
         const c = q.customer || {};
@@ -15902,10 +16022,21 @@ window.PDFGenerator = (function () {
         const tax = Number(q.taxAmount) || 0;
         const subtotal = q.subtotal !== undefined ? q.subtotal : Math.round((total - tax) * 100) / 100;
         const deposit = q.depositAmount !== undefined ? q.depositAmount : Math.round(total * 0.35);
+        const safeDate = (!q.date || q.date === true || String(q.date).toLowerCase() === "true")
+          ? String(q.savedAt || "").slice(0, 10)
+          : String(q.date);
+        let compactCustomHTML = "";
+        if (q.hasCustomSheetEdits && q.customSheetHTML) {
+          compactCustomHTML = String(q.customSheetHTML).replace(
+            /src="data:image\/jpeg;base64,[^"]+"/,
+            'src="__FLORIAN_LOGO_SRC__"'
+          );
+        }
         return {
           Saved_At: q.savedAt || "",
-          Quote_Date: q.date || "",
+          Quote_Date: safeDate,
           Quote_Number: q.quoteNumber || "",
+          Prepared_By: q.preparedBy || "",
           Customer_Name: q.customerName || c.name || "",
           Customer_Email: c.email || "",
           Customer_Phone: c.phone || "",
@@ -15932,7 +16063,10 @@ window.PDFGenerator = (function () {
           SC_Tax: tax,
           Total_Quote: total,
           Deposit_35: deposit,
-          Currency: "USD"
+          Currency: "USD",
+          Has_Custom_Edits: q.hasCustomSheetEdits ? "Yes" : "No",
+          Saved_State_JSON: q.savedState ? JSON.stringify(q.savedState) : "",
+          Custom_Sheet_HTML: compactCustomHTML
         };
       });
       downloadCSV(filename, headers, rows);
