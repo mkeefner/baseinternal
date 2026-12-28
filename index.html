@@ -2015,7 +2015,8 @@ select option:disabled {
             <input type="text" id="saved-quotes-search" class="form-control" style="max-width: 260px; padding: 5px 10px; font-size: 12.5px;" placeholder="Search Quote #, Customer, Model, Zip..." />
             <input type="file" id="input-import-saved-csv" accept=".csv" style="display: none;" />
             <button type="button" class="btn btn-outline btn-sm" id="btn-import-saved-csv">Upload Quote CSV</button>
-            <button type="button" class="btn btn-primary btn-sm" id="btn-export-saved-csv">Export History CSV</button>
+            <button type="button" class="btn btn-accent btn-sm" id="btn-export-selected-csv" disabled style="opacity: 0.55; cursor: not-allowed;" title="Check one or more quotes below to export only the selected quotes to CSV">Export Selected CSV (<span id="selected-saved-count">0</span>)</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btn-export-saved-csv">Export All History CSV</button>
             <button type="button" class="btn btn-outline btn-sm" id="btn-clear-saved" style="color: var(--danger); border-color: #fecaca;">Clear All Saved</button>
           </div>
         </div>
@@ -10515,6 +10516,7 @@ window.PDFGenerator = (function () {
   let quoteSheetEditMode = false;
   let quoteSheetHasCustomEdits = false;
   let activeSavedQuoteId = null; // Tracks loaded/saved quote record so edits update in-place
+  const selectedSavedQuoteIds = new Set(); // Tracks quotes checked for individual CSV export
   let sheetAutoSaveTimer = null;
   let pdfOrientation = "portrait"; // "portrait" | "landscape"
   let pdfAttachments = []; // Array of { dataUrl, hex, width, height, name, title }
@@ -14146,6 +14148,11 @@ window.PDFGenerator = (function () {
     document.getElementById("saved-count-badge").textContent = list.length;
     const container = document.getElementById("saved-quotes-container");
     if (list.length === 0) {
+      selectedSavedQuoteIds.clear();
+      const btnSel = document.getElementById("btn-export-selected-csv");
+      const cntEl = document.getElementById("selected-saved-count");
+      if (cntEl) cntEl.textContent = "0";
+      if (btnSel) { btnSel.disabled = true; btnSel.style.opacity = "0.55"; btnSel.style.cursor = "not-allowed"; }
       container.innerHTML = `<p style="color: var(--text-muted); padding: 12px 0;">No saved pricing records yet. Use <strong>Save to Pricing History</strong>, <strong>Save &amp; View Quote Sheet</strong>, or <strong>Save &amp; Download PDF</strong> to keep a local record of every quote (no emails are ever sent).</p>`;
       return;
     }
@@ -14281,11 +14288,38 @@ window.PDFGenerator = (function () {
       showToast(`Duplicated as New Quote #${newQNum}`);
     }
 
+    // Prune any selected IDs that no longer exist in saved history
+    const validIds = new Set(list.map((q) => q.id));
+    Array.from(selectedSavedQuoteIds).forEach((id) => {
+      if (!validIds.has(id)) selectedSavedQuoteIds.delete(id);
+    });
+
+    function syncSelectedCsvButtonUI() {
+      const count = selectedSavedQuoteIds.size;
+      const btnSel = document.getElementById("btn-export-selected-csv");
+      const cntEl = document.getElementById("selected-saved-count");
+      if (cntEl) cntEl.textContent = String(count);
+      if (btnSel) {
+        btnSel.disabled = count === 0;
+        btnSel.style.opacity = count === 0 ? "0.55" : "1";
+        btnSel.style.cursor = count === 0 ? "not-allowed" : "pointer";
+      }
+      const chkAll = document.getElementById("chk-select-all-saved");
+      if (chkAll && indexed.length > 0) {
+        const visibleSelected = indexed.filter(({ q }) => selectedSavedQuoteIds.has(q.id)).length;
+        chkAll.checked = visibleSelected === indexed.length;
+        chkAll.indeterminate = visibleSelected > 0 && visibleSelected < indexed.length;
+      }
+    }
+
     container.innerHTML = `
       <div class="table-scroll">
         <table class="catalog-table">
           <thead>
             <tr>
+              <th style="width: 34px; text-align: center;">
+                <input type="checkbox" id="chk-select-all-saved" title="Select / deselect all shown quotes for CSV export" />
+              </th>
               <th>Quote #</th>
               <th>Date</th>
               <th>Customer / Zip</th>
@@ -14306,8 +14340,12 @@ window.PDFGenerator = (function () {
                     ? `<div style="margin-top: 2px;"><span style="display: inline-block; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 999px; background: #fdf4e7; color: #8f4f10; border: 1px solid #f0cfa4;">Custom Edits</span></div>`
                     : "";
                   const isCurrent = activeSavedQuoteId && q.id === activeSavedQuoteId;
+                  const isChecked = selectedSavedQuoteIds.has(q.id);
                   return `
               <tr${isCurrent ? ' style="background: #f0f6ff;"' : ""}>
+                <td style="text-align: center;">
+                  <input type="checkbox" data-select-quote-id="${q.id}" ${isChecked ? "checked" : ""} title="Select quote for CSV export" />
+                </td>
                 <td><strong>${q.quoteNumber || "—"}</strong>${customBadge}</td>
                 <td>${q.date || "—"}</td>
                 <td>
@@ -14333,6 +14371,31 @@ window.PDFGenerator = (function () {
         </table>
       </div>
     `;
+
+    const chkSelectAll = document.getElementById("chk-select-all-saved");
+    if (chkSelectAll) {
+      chkSelectAll.addEventListener("change", (e) => {
+        const checked = e.target.checked;
+        indexed.forEach(({ q }) => {
+          if (checked) selectedSavedQuoteIds.add(q.id);
+          else selectedSavedQuoteIds.delete(q.id);
+        });
+        container.querySelectorAll("[data-select-quote-id]").forEach((cb) => {
+          cb.checked = checked;
+        });
+        syncSelectedCsvButtonUI();
+      });
+    }
+
+    container.querySelectorAll("[data-select-quote-id]").forEach((cb) => {
+      cb.addEventListener("change", (e) => {
+        const qid = e.currentTarget.getAttribute("data-select-quote-id");
+        if (e.currentTarget.checked) selectedSavedQuoteIds.add(qid);
+        else selectedSavedQuoteIds.delete(qid);
+        syncSelectedCsvButtonUI();
+      });
+    });
+    syncSelectedCsvButtonUI();
 
     container.querySelectorAll("[data-restore-idx]").forEach((btn) => {
       btn.addEventListener("click", (e) => {
@@ -15820,6 +15883,79 @@ window.PDFGenerator = (function () {
       });
     }
 
+    function exportQuotesListToCSV(quotesToExport, filename) {
+      if (!quotesToExport || !quotesToExport.length) {
+        showToast("No saved pricing records selected to export.");
+        return;
+      }
+      const headers = [
+        "Saved_At", "Quote_Date", "Quote_Number", "Customer_Name", "Customer_Email",
+        "Customer_Phone", "Customer_Address", "Customer_City", "Customer_State_Prov", "Customer_Zip_Postal",
+        "Frame_Type", "Model", "Frame_Design", "Pitch", "Bays", "Bays_Length",
+        "Gables", "Finish", "Glazing_Summary", "Accessories_Summary", "Optional_Accessories",
+        "Discount_Pct", "Discount_Amount", "Freight", "ESC",
+        "Subtotal", "SC_Tax", "Total_Quote", "Deposit_35", "Currency"
+      ];
+      const rows = quotesToExport.map((q) => {
+        const c = q.customer || {};
+        const total = Number(q.grandTotal) || 0;
+        const tax = Number(q.taxAmount) || 0;
+        const subtotal = q.subtotal !== undefined ? q.subtotal : Math.round((total - tax) * 100) / 100;
+        const deposit = q.depositAmount !== undefined ? q.depositAmount : Math.round(total * 0.35);
+        return {
+          Saved_At: q.savedAt || "",
+          Quote_Date: q.date || "",
+          Quote_Number: q.quoteNumber || "",
+          Customer_Name: q.customerName || c.name || "",
+          Customer_Email: c.email || "",
+          Customer_Phone: c.phone || "",
+          Customer_Address: c.address || "",
+          Customer_City: c.city || "",
+          Customer_State_Prov: c.state || "",
+          Customer_Zip_Postal: c.zip || "",
+          Frame_Type: q.frameType || "",
+          Model: q.model || "",
+          Frame_Design: q.frameDesign || "",
+          Pitch: q.pitch || "",
+          Bays: q.bays || (q.savedState && q.savedState.bays) || "",
+          Bays_Length: q.bayLengthText || "",
+          Gables: q.gableSidesText || String(q.gables || 0),
+          Finish: q.finishLabel || "",
+          Glazing_Summary: q.glazingSummary || "",
+          Accessories_Summary: q.accessoriesSummary || "",
+          Optional_Accessories: q.optionalAccessoriesSummary || "",
+          Discount_Pct: q.discountPct || 0,
+          Discount_Amount: q.discountAmount || 0,
+          Freight: q.freightAmount || 0,
+          ESC: q.escAmount || 0,
+          Subtotal: subtotal,
+          SC_Tax: tax,
+          Total_Quote: total,
+          Deposit_35: deposit,
+          Currency: "USD"
+        };
+      });
+      downloadCSV(filename, headers, rows);
+      showToast(`Exported ${rows.length} saved quote(s) to CSV`);
+    }
+
+    const btnExportSelectedCsv = document.getElementById("btn-export-selected-csv");
+    if (btnExportSelectedCsv) {
+      btnExportSelectedCsv.addEventListener("click", () => {
+        const list = getSavedQuotes();
+        const picked = list.filter((q) => selectedSavedQuoteIds.has(q.id));
+        if (!picked.length) {
+          showToast("Check one or more quotes to export.");
+          return;
+        }
+        const todayStr = new Date().toISOString().slice(0, 10);
+        const filename = picked.length === 1
+          ? `Florian_Quote_${String(picked[0].quoteNumber || "Selected").replace(/[^a-zA-Z0-9_-]/g, "_")}_${todayStr}.csv`
+          : `Florian_Selected_Quotes_${todayStr}.csv`;
+        exportQuotesListToCSV(picked, filename);
+      });
+    }
+
     const btnExportSavedCsv = document.getElementById("btn-export-saved-csv");
     if (btnExportSavedCsv) {
       btnExportSavedCsv.addEventListener("click", () => {
@@ -15828,56 +15964,8 @@ window.PDFGenerator = (function () {
           showToast("No saved pricing records to export.");
           return;
         }
-        const headers = [
-          "Saved_At", "Quote_Date", "Quote_Number", "Customer_Name", "Customer_Email",
-          "Customer_Phone", "Customer_Address", "Customer_City", "Customer_State_Prov", "Customer_Zip_Postal",
-          "Frame_Type", "Model", "Frame_Design", "Pitch", "Bays", "Bays_Length",
-          "Gables", "Finish", "Glazing_Summary", "Accessories_Summary", "Optional_Accessories",
-          "Discount_Pct", "Discount_Amount", "Freight", "ESC",
-          "Subtotal", "SC_Tax", "Total_Quote", "Deposit_35", "Currency"
-        ];
-        const rows = list.map((q) => {
-          const c = q.customer || {};
-          const total = Number(q.grandTotal) || 0;
-          const tax = Number(q.taxAmount) || 0;
-          const subtotal = q.subtotal !== undefined ? q.subtotal : Math.round((total - tax) * 100) / 100;
-          const deposit = q.depositAmount !== undefined ? q.depositAmount : Math.round(total * 0.35);
-          return {
-            Saved_At: q.savedAt || "",
-            Quote_Date: q.date || "",
-            Quote_Number: q.quoteNumber || "",
-            Customer_Name: q.customerName || c.name || "",
-            Customer_Email: c.email || "",
-            Customer_Phone: c.phone || "",
-            Customer_Address: c.address || "",
-            Customer_City: c.city || "",
-            Customer_State_Prov: c.state || "",
-            Customer_Zip_Postal: c.zip || "",
-            Frame_Type: q.frameType || "",
-            Model: q.model || "",
-            Frame_Design: q.frameDesign || "",
-            Pitch: q.pitch || "",
-            Bays: q.bays || (q.savedState && q.savedState.bays) || "",
-            Bays_Length: q.bayLengthText || "",
-            Gables: q.gableSidesText || String(q.gables || 0),
-            Finish: q.finishLabel || "",
-            Glazing_Summary: q.glazingSummary || "",
-            Accessories_Summary: q.accessoriesSummary || "",
-            Optional_Accessories: q.optionalAccessoriesSummary || "",
-            Discount_Pct: q.discountPct || 0,
-            Discount_Amount: q.discountAmount || 0,
-            Freight: q.freightAmount || 0,
-            ESC: q.escAmount || 0,
-            Subtotal: subtotal,
-            SC_Tax: tax,
-            Total_Quote: total,
-            Deposit_35: deposit,
-            Currency: "USD"
-          };
-        });
         const todayStr = new Date().toISOString().slice(0, 10);
-        downloadCSV(`Florian_Internal_Pricing_History_${todayStr}.csv`, headers, rows);
-        showToast(`Exported ${rows.length} saved quote(s) to CSV`);
+        exportQuotesListToCSV(list, `Florian_Internal_Pricing_History_${todayStr}.csv`);
       });
     }
 
@@ -15893,6 +15981,7 @@ window.PDFGenerator = (function () {
           localStorage.removeItem(SAVED_KEY);
         } catch (e) {}
         activeSavedQuoteId = null;
+        selectedSavedQuoteIds.clear();
         updateActiveQuoteBannerUI("");
         renderSavedQuotes();
         showToast("Cleared saved quotes");
