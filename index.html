@@ -1577,6 +1577,31 @@ select option:disabled {
                   </label>
                 </div>
               </div>
+              <div id="opposed-gable-row" class="acc-item-row" style="flex-wrap: wrap; gap: 10px; margin-top: 8px;">
+                <div class="acc-item-info" style="min-width: 220px;">
+                  <div class="acc-item-name">Opposed Gable Entryway</div>
+                  <div class="acc-item-price" id="lbl-opposed-gable-status">
+                    Select size to add to room ($ USD)
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                  <select id="select-opposed-gable" class="form-control" style="width: auto; min-width: 250px; padding: 6px 8px; font-weight: 700;">
+                    <option value="NONE" selected>None ($0)</option>
+                    <option value="3x1">3 Bay Wide x 1 Bay Out — $12,089</option>
+                    <option value="3x2">3 Bay Wide x 2 Bay Out — $16,176</option>
+                    <option value="3x3">3 Bay Wide x 3 Bay Out — $20,262</option>
+                    <option value="3x4">3 Bay Wide x 4 Bay Out — $24,349</option>
+                    <option value="4x1">4 Bay Wide x 1 Bay Out — $13,998</option>
+                    <option value="4x2">4 Bay Wide x 2 Bay Out — $18,648</option>
+                    <option value="4x3">4 Bay Wide x 3 Bay Out — $23,299</option>
+                    <option value="4x4">4 Bay Wide x 4 Bay Out — $27,950</option>
+                  </select>
+                  <label class="acc-opt-toggle" id="lbl-opposed-gable-opt" title="Show Opposed Gable Entryway as Optional (price if added without adding to room total)">
+                    <input type="checkbox" id="chk-opposed-gable-optional" />
+                    <span>Optional</span>
+                  </label>
+                </div>
+              </div>
               <div id="custom-items-list" style="margin-top: 10px;"></div>
             </div>
           </div>
@@ -10491,6 +10516,8 @@ window.PDFGenerator = (function () {
     includeShopDrawings: false,
     shopDrawingsOptional: false,
     shopDrawingsPrice: 2350,
+    opposedGableId: "NONE",
+    opposedGableOptional: false,
     customItems: [],
     discountType: "percent",
     discountVal: 0,
@@ -10534,6 +10561,17 @@ window.PDFGenerator = (function () {
       el.classList.remove("show");
     }, 2800);
   }
+
+  const OPPOSED_GABLE_OPTIONS = {
+    "3x1": { label: "3 Bay Wide x 1 Bay Out", dims: `7' - 3 3/4"W x 2' - 10 3/4"L x 9' - 10 3/8"H`, price: 12089 },
+    "3x2": { label: "3 Bay Wide x 2 Bay Out", dims: `7' - 3 3/4"W x 5' - 5 5/8"L x 9' - 10 3/8"H`, price: 16176 },
+    "3x3": { label: "3 Bay Wide x 3 Bay Out", dims: `7' - 3 3/4"W x 8' - 0 1/2"L x 9' - 10 3/8"H`, price: 20262 },
+    "3x4": { label: "3 Bay Wide x 4 Bay Out", dims: `7' - 3 3/4"W x 10' - 7 3/8"L x 9' - 10 3/8"H`, price: 24349 },
+    "4x1": { label: "4 Bay Wide x 1 Bay Out", dims: `9' - 10 5/8"W x 2' - 10 3/4"L x 10' - 9"H`, price: 13998 },
+    "4x2": { label: "4 Bay Wide x 2 Bay Out", dims: `9' - 10 5/8"W x 5' - 5 5/8"L x 10' - 9"H`, price: 18648 },
+    "4x3": { label: "4 Bay Wide x 3 Bay Out", dims: `9' - 10 5/8"W x 8' - 0 1/2"L x 10' - 9"H`, price: 23299 },
+    "4x4": { label: "4 Bay Wide x 4 Bay Out", dims: `9' - 10 5/8"W x 10' - 7 3/8"L x 10' - 9"H`, price: 27950 }
+  };
 
   function getGlazingTier(tierId) {
     return (
@@ -11018,6 +11056,21 @@ window.PDFGenerator = (function () {
       });
     }
 
+    // Opposed Gable Entryway (Included or Optional)
+    const ogOpt = state.opposedGableId && state.opposedGableId !== "NONE" ? OPPOSED_GABLE_OPTIONS[state.opposedGableId] : null;
+    if (ogOpt && !state.opposedGableOptional) {
+      accessoriesTotal += ogOpt.price;
+      selectedAccessories.push({
+        id: `opposed_gable_${state.opposedGableId}`,
+        category: "Opposed Gable Entryway",
+        name: `Opposed Gable Entryway — ${ogOpt.label} (${ogOpt.dims})`,
+        qty: 1,
+        price: ogOpt.price,
+        total: ogOpt.price,
+        optional: false
+      });
+    }
+
     // 7. Custom Line Items (only non-optional items add to room total)
     let customItemsTotal = 0;
     state.customItems.forEach((item) => {
@@ -11120,6 +11173,16 @@ window.PDFGenerator = (function () {
         qtyText: "1 Package",
         unitText: fmtMoney(shopDrawingsPrice),
         total: shopDrawingsPrice
+      });
+    }
+    if (ogOpt && state.opposedGableOptional) {
+      optionalRoomOptions.push({
+        category: "Opposed Gable Entryway",
+        name: `Opposed Gable Entryway — ${ogOpt.label}`,
+        subtitle: ogOpt.dims,
+        qtyText: "1 Entryway",
+        unitText: fmtMoney(ogOpt.price),
+        total: ogOpt.price
       });
     }
     state.customItems.forEach((it) => {
@@ -13716,6 +13779,33 @@ window.PDFGenerator = (function () {
       }
     }
 
+    // Sync Step 3 Custom Options: Opposed Gable Entryway dropdown
+    const ogRow = document.getElementById("opposed-gable-row");
+    const selOg = document.getElementById("select-opposed-gable");
+    const chkOgOpt = document.getElementById("chk-opposed-gable-optional");
+    const lblOgOpt = document.getElementById("lbl-opposed-gable-opt");
+    const lblOgStatus = document.getElementById("lbl-opposed-gable-status");
+    const ogId = state.opposedGableId || "NONE";
+    const ogSpec = ogId !== "NONE" ? OPPOSED_GABLE_OPTIONS[ogId] : null;
+    const ogInc = !!ogSpec && !state.opposedGableOptional;
+    const ogOpt = !!ogSpec && !!state.opposedGableOptional;
+    if (selOg) selOg.value = ogSpec ? ogId : "NONE";
+    if (chkOgOpt) chkOgOpt.checked = !!state.opposedGableOptional;
+    if (lblOgOpt) lblOgOpt.classList.toggle("active", ogOpt);
+    if (ogRow) {
+      ogRow.classList.toggle("selected", ogInc);
+      ogRow.classList.toggle("optional-item", ogOpt);
+    }
+    if (lblOgStatus) {
+      if (ogInc) {
+        lblOgStatus.innerHTML = `<strong>Included in Quote Total: ${fmtMoney(ogSpec.price)} USD</strong> (${ogSpec.dims})`;
+      } else if (ogOpt) {
+        lblOgStatus.innerHTML = `<strong style="color: #8f4f10;">Optional (not in total): +${fmtMoney(ogSpec.price)} USD if added</strong> (${ogSpec.dims})`;
+      } else {
+        lblOgStatus.textContent = `Select size to add to room ($ USD)`;
+      }
+    }
+
     // Sync Step 5 editable Room Weights (Aluminum Class 60, Glass Class 70) & ESC boxes
     const alumInput = document.getElementById("input-weight-aluminum");
     const glassInput = document.getElementById("input-weight-glass");
@@ -14268,6 +14358,8 @@ window.PDFGenerator = (function () {
       state.includeShopDrawings = !!q.savedState.includeShopDrawings;
       state.shopDrawingsOptional = !!q.savedState.shopDrawingsOptional;
       state.shopDrawingsPrice = q.savedState.shopDrawingsPrice !== undefined ? Number(q.savedState.shopDrawingsPrice) : 2350;
+      state.opposedGableId = q.savedState.opposedGableId || "NONE";
+      state.opposedGableOptional = !!q.savedState.opposedGableOptional;
       state.isSalesOrder = !!q.savedState.isSalesOrder;
       state.salesOrderLeadTime = q.savedState.salesOrderLeadTime || "12-15 weeks";
       state.salesOrderEstLabor = q.savedState.salesOrderEstLabor || "";
@@ -14743,6 +14835,8 @@ window.PDFGenerator = (function () {
         state.includeShopDrawings = false;
         state.shopDrawingsOptional = false;
         state.shopDrawingsPrice = 2350;
+        state.opposedGableId = "NONE";
+        state.opposedGableOptional = false;
         state.customItems = [];
         state.discountType = "percent";
         state.discountVal = 0;
@@ -15082,6 +15176,8 @@ window.PDFGenerator = (function () {
       state.includeShopDrawings = false;
       state.shopDrawingsOptional = false;
       state.shopDrawingsPrice = 2350;
+      state.opposedGableId = "NONE";
+      state.opposedGableOptional = false;
       state.discountType = "percent";
       state.discountVal = 0;
       state.freight = 0;
@@ -15190,6 +15286,23 @@ window.PDFGenerator = (function () {
     if (inpShopDrawingsPrice) {
       inpShopDrawingsPrice.addEventListener("input", (e) => {
         state.shopDrawingsPrice = Math.max(0, Number(e.target.value) || 0);
+        updateSummariesOnly();
+      });
+    }
+
+    // Step 3 Custom Options: Opposed Gable Entryway listeners
+    const selOpposedGable = document.getElementById("select-opposed-gable");
+    if (selOpposedGable) {
+      selOpposedGable.addEventListener("change", (e) => {
+        state.opposedGableId = e.target.value || "NONE";
+        if (state.opposedGableId === "NONE") state.opposedGableOptional = false;
+        updateSummariesOnly();
+      });
+    }
+    const chkOpposedGableOpt = document.getElementById("chk-opposed-gable-optional");
+    if (chkOpposedGableOpt) {
+      chkOpposedGableOpt.addEventListener("change", (e) => {
+        state.opposedGableOptional = e.target.checked;
         updateSummariesOnly();
       });
     }
@@ -15901,6 +16014,8 @@ window.PDFGenerator = (function () {
                 includeShopDrawings: false,
                 shopDrawingsOptional: false,
                 shopDrawingsPrice: 2350,
+                opposedGableId: "NONE",
+                opposedGableOptional: false,
                 customItems: [],
                 discountType: "percent",
                 discountVal: discountPct,
