@@ -1471,6 +1471,31 @@ select option:disabled {
                   </div>
                 </div>
 
+                <!-- Basewall Height by Others -->
+                <div class="form-group col-12" style="margin-top: 6px;">
+                  <div class="gable-sides-box" style="justify-content: space-between; min-height: 40px; flex-wrap: wrap; gap: 10px;">
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                      <label class="checkbox-label" style="font-weight: 600;">
+                        <input type="checkbox" id="chk-basewall-by-others" />
+                        <span>Basewall Height by Others:</span>
+                      </label>
+                      <input
+                        type="text"
+                        inputmode="decimal"
+                        id="input-basewall-height"
+                        class="form-control"
+                        placeholder="e.g. 24 or 2"
+                        style="width: 110px; padding: 5px 8px; font-weight: 700;"
+                      />
+                      <select id="select-basewall-unit" class="form-control" style="width: auto; padding: 5px 8px; font-weight: 600;">
+                        <option value="in">Inches (")</option>
+                        <option value="ft">Feet (')</option>
+                      </select>
+                    </div>
+                    <span id="display-basewall-by-others" style="font-size: 12.5px; font-weight: 600; color: var(--text-muted);"></span>
+                  </div>
+                </div>
+
                 <!-- Number of Bays -->
                 <div class="form-group col-4" style="margin-top: 6px;">
                   <label for="select-bays">Number of Bays (3–50)</label>
@@ -9540,6 +9565,9 @@ window.PDFGenerator = (function () {
       ["Roof Area (Sq Ft)", rwParts[0] || `${specs.totalRoofSqFt} sq ft`, "Wall Area (Sq Ft)", rwParts[1] || `${specs.totalWallSqFt} sq ft`],
       ["Gable Area (Sq Ft)", gtParts[0] || `${specs.totalGableSqFt} sq ft`, "Total Glazing Area", gtParts[1] || `${specs.totalGlazingSqFt} sq ft`]
     ];
+    if (quoteState.basewallByOthers) {
+      specRows.push(["Basewall Ht (Others)", ovVal("basewallByOthers", quoteState.basewallByOthersText || "TBD"), "", ""]);
+    }
 
     const rowH = (specH - 18) / specRows.length;
     specRows.forEach((r, idx) => {
@@ -9550,8 +9578,10 @@ window.PDFGenerator = (function () {
       const textY = ry + rowH * 0.72;
       drawText(r[0] + ":", M + 8, textY, 7.5, "F2", 82, 99, 122);
       drawText(r[1], M + 80, textY, 7.5, "F1", 20, 33, 54);
-      drawText(r[2] + ":", M + specTableW * 0.53, textY, 7.5, "F2", 82, 99, 122);
-      drawText(r[3], M + specTableW * 0.53 + 70, textY, 7.5, "F2", 19, 49, 92);
+      if (r[2]) {
+        drawText(r[2] + ":", M + specTableW * 0.53, textY, 7.5, "F2", 82, 99, 122);
+        drawText(r[3], M + specTableW * 0.53 + 70, textY, 7.5, "F2", 19, 49, 92);
+      }
     });
 
     // Right: Architectural Cross-Section Profile Diagram (Official CAD JPEG or vector fallback)
@@ -10478,6 +10508,9 @@ window.PDFGenerator = (function () {
     gableRight: false,
     gableAttached: false,
     gableOptional: false,
+    basewallByOthers: false,
+    basewallHeightVal: "",
+    basewallHeightUnit: "in",
     includeClearspan: false,
     clearspanOptional: false,
     finishOption: "mill", // 'mill' (Geneva included), 'bronze', or 'white'
@@ -11278,6 +11311,15 @@ window.PDFGenerator = (function () {
       gableRight: state.gableRight,
       gableAttached: isGableAttached,
       gableOptional: isGableOptional,
+      basewallByOthers: !!state.basewallByOthers,
+      basewallHeightVal: String(state.basewallHeightVal || "").trim(),
+      basewallHeightUnit: state.basewallHeightUnit === "ft" ? "ft" : "in",
+      basewallByOthersText: (() => {
+        if (!state.basewallByOthers) return "";
+        const raw = String(state.basewallHeightVal || "").trim();
+        if (!raw) return "TBD";
+        return state.basewallHeightUnit === "ft" ? `${raw} ft (${raw}')` : `${raw} in (${raw}")`;
+      })(),
       includeClearspan: state.includeClearspan,
       clearspanOptional: isClearspanOptional,
       finishOption: state.finishOption,
@@ -13070,6 +13112,7 @@ window.PDFGenerator = (function () {
           <div>
             <div class="kv-row"><span>Projection (Width):</span><span data-pdf-field="projection">${modelData.projection}</span></div>
             <div class="kv-row"><span>Front Wall Height:</span><span data-pdf-field="fwHeight">${modelData.frontWallHeight}</span></div>
+            ${quoteState.basewallByOthers ? `<div class="kv-row"><span>Basewall Height by Others:</span><span data-pdf-field="basewallByOthers">${quoteState.basewallByOthersText}</span></div>` : ""}
             <div class="kv-row"><span>${modelData.frameDesign === "Evenspan" ? "Ridge Height / Peak Height" : "Ridge Height"}:</span><span data-pdf-field="ridgeHeight">${modelData.ridgeHeight}</span></div>
             <div class="kv-row"><span>FW &amp; Roof Glass:</span><span data-pdf-field="fwGlass">${specs.totalFwRoofGlass} pcs</span></div>
             <div class="kv-row"><span>Gable Glass:</span><span data-pdf-field="gableGlass">${specs.totalGableGlass} pcs</span></div>
@@ -13094,7 +13137,7 @@ window.PDFGenerator = (function () {
             <tr data-row-key="room-base">
               <td>
                 <div class="item-main">${modelData.frameType} Model ${modelData.model} — Total Price for ${bays}-Bays</div>
-                <div class="item-sub">${modelData.frameDesign}, ${modelData.pitch}, ${modelData.eaveType}, ${modelData.wallType} (Projection: ${modelData.projection} • Length: ${bayLengthText})</div>
+                <div class="item-sub">${modelData.frameDesign}, ${modelData.pitch}, ${modelData.eaveType}, ${modelData.wallType} (Projection: ${modelData.projection} • Length: ${bayLengthText})${quoteState.basewallByOthers ? ` • Basewall Height by Others: ${quoteState.basewallByOthersText}` : ""}</div>
               </td>
               <td>${bays}-Bays</td>
               <td class="num"><strong>${fmtMoney(pricing.roomBaseCost)}</strong></td>
@@ -13507,6 +13550,25 @@ window.PDFGenerator = (function () {
           : `${gables} Gable${gables === 1 ? "" : "s"} (${selectedGableSides.join(" & ")}) × ${fmtMoney(modelData.gableEndPrice)} = ${fmtMoney(pricing.gablesCost)}${attachedSuffix}`
         : `${fmtMoney(modelData.gableEndPrice)} / gable (0 selected)${attachedSuffix}`;
 
+    const chkBasewallOthers = document.getElementById("chk-basewall-by-others");
+    const inpBasewallHeight = document.getElementById("input-basewall-height");
+    const selBasewallUnit = document.getElementById("select-basewall-unit");
+    const dispBasewallOthers = document.getElementById("display-basewall-by-others");
+    if (chkBasewallOthers) chkBasewallOthers.checked = !!state.basewallByOthers;
+    if (inpBasewallHeight && document.activeElement !== inpBasewallHeight) {
+      inpBasewallHeight.value = state.basewallHeightVal || "";
+    }
+    if (selBasewallUnit) selBasewallUnit.value = state.basewallHeightUnit === "ft" ? "ft" : "in";
+    if (dispBasewallOthers) {
+      if (quoteState.basewallByOthers) {
+        dispBasewallOthers.style.color = "var(--primary)";
+        dispBasewallOthers.textContent = `Shown on quote: ${quoteState.basewallByOthersText}`;
+      } else {
+        dispBasewallOthers.style.color = "var(--text-muted)";
+        dispBasewallOthers.textContent = "";
+      }
+    }
+
     document.getElementById("model-quick-tags").innerHTML = `
       <div style="width: 100%; background: #ffffff; border: 1px solid #c3d5ec; border-radius: 7px; padding: 10px 12px; margin-top: 4px; display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px;">
         <div>
@@ -13514,6 +13576,7 @@ window.PDFGenerator = (function () {
           <div style="font-size: 12.5px; color: var(--text-main);"><strong>Projection (Width):</strong> ${modelData.projection}</div>
           <div style="font-size: 12.5px; color: var(--text-main);"><strong>Front Wall Height:</strong> ${modelData.frontWallHeight}</div>
           <div style="font-size: 12.5px; color: var(--text-main);"><strong>${modelData.frameDesign === "Evenspan" ? "Ridge Height / Peak Height" : "Ridge Height"}:</strong> ${modelData.ridgeHeight}</div>
+          ${quoteState.basewallByOthers ? `<div style="font-size: 12.5px; color: var(--primary);"><strong>Basewall Height by Others:</strong> ${quoteState.basewallByOthersText}</div>` : ""}
         </div>
         <div style="border-left: 1px solid #dce6f4; padding-left: 12px;">
           <div style="font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--primary); margin-bottom: 4px;">Selected Model Style</div>
@@ -14360,6 +14423,9 @@ window.PDFGenerator = (function () {
       state.shopDrawingsPrice = q.savedState.shopDrawingsPrice !== undefined ? Number(q.savedState.shopDrawingsPrice) : 2350;
       state.opposedGableId = q.savedState.opposedGableId || "NONE";
       state.opposedGableOptional = !!q.savedState.opposedGableOptional;
+      state.basewallByOthers = !!q.savedState.basewallByOthers;
+      state.basewallHeightVal = q.savedState.basewallHeightVal !== undefined ? String(q.savedState.basewallHeightVal) : "";
+      state.basewallHeightUnit = q.savedState.basewallHeightUnit === "ft" ? "ft" : "in";
       state.isSalesOrder = !!q.savedState.isSalesOrder;
       state.salesOrderLeadTime = q.savedState.salesOrderLeadTime || "12-15 weeks";
       state.salesOrderEstLabor = q.savedState.salesOrderEstLabor || "";
@@ -14803,6 +14869,9 @@ window.PDFGenerator = (function () {
         state.gableRight = false;
         state.gableAttached = false;
         state.gableOptional = false;
+        state.basewallByOthers = false;
+        state.basewallHeightVal = "";
+        state.basewallHeightUnit = "in";
         state.includeClearspan = false;
         state.clearspanOptional = false;
         state.finishOption = "mill";
@@ -15042,6 +15111,32 @@ window.PDFGenerator = (function () {
       });
     }
 
+    // Basewall Height by Others checkbox + value + unit (feet or inches)
+    const chkBasewallByOthers = document.getElementById("chk-basewall-by-others");
+    const inpBasewallHeight = document.getElementById("input-basewall-height");
+    const selBasewallUnit = document.getElementById("select-basewall-unit");
+    if (chkBasewallByOthers) {
+      chkBasewallByOthers.addEventListener("change", (e) => {
+        state.basewallByOthers = e.target.checked;
+        updateSummariesOnly();
+      });
+    }
+    if (inpBasewallHeight) {
+      inpBasewallHeight.addEventListener("input", (e) => {
+        state.basewallHeightVal = e.target.value;
+        if (e.target.value.trim() !== "" && !state.basewallByOthers) {
+          state.basewallByOthers = true;
+        }
+        updateSummariesOnly();
+      });
+    }
+    if (selBasewallUnit) {
+      selBasewallUnit.addEventListener("change", (e) => {
+        state.basewallHeightUnit = e.target.value === "ft" ? "ft" : "in";
+        updateSummariesOnly();
+      });
+    }
+
     // Glazing Zone Dropdowns
     document.getElementById("select-glazing-roof").addEventListener("change", (e) => {
       state.glazingRoof = e.target.value;
@@ -15147,6 +15242,9 @@ window.PDFGenerator = (function () {
       state.gableRight = false;
       state.gableAttached = false;
       state.gableOptional = false;
+      state.basewallByOthers = false;
+      state.basewallHeightVal = "";
+      state.basewallHeightUnit = "in";
       state.includeClearspan = false;
       state.clearspanOptional = false;
       state.finishOptional = false;
@@ -15982,6 +16080,9 @@ window.PDFGenerator = (function () {
                 gableRight: gablesNum > 1 || (/right/i.test(gablesRaw) && gablesNum > 0),
                 gableAttached,
                 gableOptional: false,
+                basewallByOthers: false,
+                basewallHeightVal: "",
+                basewallHeightUnit: "in",
                 includeClearspan: false,
                 clearspanOptional: false,
                 finishOption: finishOpt,
