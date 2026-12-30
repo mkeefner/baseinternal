@@ -10609,6 +10609,9 @@ window.PDFGenerator = (function () {
     extraSideVents: [],
     includeCrestingFinials: false,
     crestingFinialsOptional: false,
+    crestingFinialsManual: false,
+    crestingFinialsCustomTotal: 0,
+    lastAutoCrestingKey: null,
 
     // Custom Options (PE Stamped Drawings with Calc Package + Shop Drawings + Custom Line Items)
     includePeDrawings: false,
@@ -11136,17 +11139,36 @@ window.PDFGenerator = (function () {
       if (ev) pushVentSelection("Motorized Side Vents", "Side", ev.id, ev.qty, ev.optional, ev.customBays, ev.customPrice, `extra_${idx}`);
     });
 
-    // Cresting & Finials ($250 per bay — Included or Optional)
+    // Cresting & Finials ($250 per bay — Included or Optional; Entryway adds 3 bays + 1 per additional bay out)
     const crestingRatePerBay = 250;
-    const crestingTotal = Math.round(bays * crestingRatePerBay);
+    const ogCrestingSpec = state.opposedGableId && state.opposedGableId !== "NONE" ? OPPOSED_GABLE_OPTIONS[state.opposedGableId] : null;
+    const ogCrestingIncluded = !!ogCrestingSpec && !state.opposedGableOptional;
+    const ogOutBays = ogCrestingIncluded ? Math.max(1, Number(String(state.opposedGableId).split("x")[1]) || 1) : 0;
+    const ogCrestingBays = ogCrestingIncluded ? 3 + Math.max(0, ogOutBays - 1) : 0;
+    const crestingTotalBays = bays + ogCrestingBays;
+    const autoCrestingTotal = Math.round(crestingTotalBays * crestingRatePerBay);
+    const crestingKey = `${bays}_${ogCrestingIncluded ? state.opposedGableId : "NONE"}`;
+    if (state.lastAutoCrestingKey !== crestingKey) {
+      state.lastAutoCrestingKey = crestingKey;
+      if (!state.crestingFinialsManual) state.crestingFinialsCustomTotal = autoCrestingTotal;
+    }
+    const crestingTotal = state.crestingFinialsManual
+      ? Math.round(Math.max(0, Number(state.crestingFinialsCustomTotal) || 0))
+      : autoCrestingTotal;
+    const crestingBayDesc = ogCrestingBays > 0
+      ? `${crestingTotalBays} Bays (${bays} Room + ${ogCrestingBays} Entryway)`
+      : `${crestingTotalBays} Bays`;
+    const crestingUnitPrice = crestingTotalBays > 0 ? Math.round((crestingTotal / crestingTotalBays) * 100) / 100 : crestingRatePerBay;
     if (state.includeCrestingFinials && !state.crestingFinialsOptional) {
       accessoriesTotal += crestingTotal;
       selectedAccessories.push({
         id: "cresting_finials",
         category: "Cresting & Finials",
-        name: `Cresting & Finials (${bays} Bays @ $250/bay)`,
-        qty: bays,
-        price: crestingRatePerBay,
+        name: state.crestingFinialsManual
+          ? `Cresting & Finials (${crestingBayDesc} — Custom Total)`
+          : `Cresting & Finials (${crestingBayDesc} @ $250/bay)`,
+        qty: state.crestingFinialsManual ? 1 : crestingTotalBays,
+        price: state.crestingFinialsManual ? crestingTotal : crestingRatePerBay,
         total: crestingTotal,
         optional: false
       });
@@ -11155,9 +11177,11 @@ window.PDFGenerator = (function () {
       optionalAccessories.push({
         id: "cresting_finials",
         category: "Cresting & Finials",
-        name: `Cresting & Finials (${bays} Bays @ $250/bay)`,
-        qty: bays,
-        price: crestingRatePerBay,
+        name: state.crestingFinialsManual
+          ? `Cresting & Finials (${crestingBayDesc} — Custom Total)`
+          : `Cresting & Finials (${crestingBayDesc} @ $250/bay)`,
+        qty: state.crestingFinialsManual ? 1 : crestingTotalBays,
+        price: state.crestingFinialsManual ? crestingTotal : crestingRatePerBay,
         total: crestingTotal,
         optional: true
       });
@@ -13073,31 +13097,50 @@ window.PDFGenerator = (function () {
     renderExtraVentList("extra-ridge-vents-list", state.extraRidgeVents, ridgeVents, "Ridge");
     renderExtraVentList("extra-side-vents-list", state.extraSideVents, sideVents, "Side");
 
-    // Render Cresting & Finials ($250 per bay)
+    // Render Cresting & Finials ($250 per bay + entryway bays; editable total)
     const crestContainer = document.getElementById("cresting-finials-container");
     if (crestContainer) {
-      const crestTotal = currentBays * 250;
+      const ogCrestingSpec = state.opposedGableId && state.opposedGableId !== "NONE" ? OPPOSED_GABLE_OPTIONS[state.opposedGableId] : null;
+      const ogCrestingIncluded = !!ogCrestingSpec && !state.opposedGableOptional;
+      const ogOutBays = ogCrestingIncluded ? Math.max(1, Number(String(state.opposedGableId).split("x")[1]) || 1) : 0;
+      const ogCrestingBays = ogCrestingIncluded ? 3 + Math.max(0, ogOutBays - 1) : 0;
+      const crestBays = currentBays + ogCrestingBays;
+      const autoCrestTotal = crestBays * 250;
+      const crestTotal = state.crestingFinialsManual
+        ? Math.round(Math.max(0, Number(state.crestingFinialsCustomTotal) || 0))
+        : autoCrestTotal;
+      const bayBreakdown = ogCrestingBays > 0
+        ? `${crestBays} Bays (${currentBays} Room + ${ogCrestingBays} Entryway)`
+        : `${crestBays} Bays`;
       const isInc = !!state.includeCrestingFinials && !state.crestingFinialsOptional;
       const isOpt = !!state.crestingFinialsOptional;
       const rowClass = isInc ? "selected" : isOpt ? "optional-item" : "";
-      const subText = isInc
-        ? `$250 / bay × ${currentBays} Bays • <strong>Included: ${fmtMoney(crestTotal)}</strong>`
-        : isOpt
-          ? `$250 / bay × ${currentBays} Bays • <strong style="color: #8f4f10;">Optional (not in total): +${fmtMoney(crestTotal)} if added</strong>`
-          : `$250 / bay × ${currentBays} Bays = ${fmtMoney(crestTotal)}`;
+      const formatCrestingSub = (tot, edited) => {
+        const prefix = `$250 / bay × ${bayBreakdown}${edited ? " (edited)" : ""}`;
+        if (isInc) return `${prefix} • <strong>Included: ${fmtMoney(tot)}</strong>`;
+        if (isOpt) return `${prefix} • <strong style="color: #8f4f10;">Optional (not in total): +${fmtMoney(tot)} if added</strong>`;
+        return `${prefix} = ${fmtMoney(tot)}`;
+      };
       crestContainer.innerHTML = `
-        <div class="acc-item-row ${rowClass}">
-          <div class="acc-item-info">
+        <div class="acc-item-row ${rowClass}" style="flex-wrap: wrap; gap: 8px;">
+          <div class="acc-item-info" style="min-width: 220px;">
             <label class="checkbox-label" style="font-size: 13px; color: var(--text-main);">
               <input type="checkbox" id="chk-include-cresting" ${isInc ? "checked" : ""} />
               <span class="acc-item-name">Cresting &amp; Finials</span>
             </label>
-            <div class="acc-item-price" style="margin-left: 22px;">${subText}</div>
+            <div class="acc-item-price" id="lbl-cresting-sub" style="margin-left: 22px;">${formatCrestingSub(crestTotal, !!state.crestingFinialsManual)}</div>
           </div>
-          <label class="acc-opt-toggle ${isOpt ? "active" : ""}" title="Show Cresting &amp; Finials as Optional (price if added without adding to room total)">
-            <input type="checkbox" id="chk-cresting-optional" ${isOpt ? "checked" : ""} />
-            <span>Optional</span>
-          </label>
+          <div style="display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+            <label style="display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; color: var(--text-muted); font-weight: 700;" title="Edit Cresting &amp; Finials total ($ USD)">
+              $
+              <input type="number" id="input-cresting-total" class="form-control" min="0" step="1" value="${crestTotal}" style="width: 88px; padding: 3px 6px; font-size: 12px; font-weight: 700; text-align: right;" />
+            </label>
+            ${state.crestingFinialsManual ? `<button type="button" id="btn-reset-cresting-total" class="btn btn-outline btn-sm" style="padding: 2px 7px; font-size: 11px;" title="Reset to $250/bay auto total">Auto</button>` : ""}
+            <label class="acc-opt-toggle ${isOpt ? "active" : ""}" title="Show Cresting &amp; Finials as Optional (price if added without adding to room total)">
+              <input type="checkbox" id="chk-cresting-optional" ${isOpt ? "checked" : ""} />
+              <span>Optional</span>
+            </label>
+          </div>
         </div>
       `;
       const chkInc = document.getElementById("chk-include-cresting");
@@ -13114,6 +13157,27 @@ window.PDFGenerator = (function () {
         chkOpt.addEventListener("change", (e) => {
           state.crestingFinialsOptional = e.target.checked;
           if (state.crestingFinialsOptional) state.includeCrestingFinials = false;
+          renderAccessoriesSection();
+          updateSummariesOnly();
+        });
+      }
+      const inpCrestTotal = document.getElementById("input-cresting-total");
+      if (inpCrestTotal) {
+        inpCrestTotal.addEventListener("input", (e) => {
+          const val = Math.round(Math.max(0, Number(e.target.value) || 0));
+          state.crestingFinialsManual = true;
+          state.crestingFinialsCustomTotal = val;
+          const subEl = document.getElementById("lbl-cresting-sub");
+          if (subEl) subEl.innerHTML = formatCrestingSub(val, true);
+          updateSummariesOnly();
+        });
+      }
+      const btnResetCrest = document.getElementById("btn-reset-cresting-total");
+      if (btnResetCrest) {
+        btnResetCrest.addEventListener("click", () => {
+          state.crestingFinialsManual = false;
+          state.crestingFinialsCustomTotal = autoCrestTotal;
+          state.lastAutoCrestingKey = null;
           renderAccessoriesSection();
           updateSummariesOnly();
         });
@@ -14766,6 +14830,9 @@ window.PDFGenerator = (function () {
       state.extraSideVents = Array.isArray(q.savedState.extraSideVents) ? q.savedState.extraSideVents : [];
       state.includeCrestingFinials = !!q.savedState.includeCrestingFinials;
       state.crestingFinialsOptional = !!q.savedState.crestingFinialsOptional;
+      state.crestingFinialsManual = !!q.savedState.crestingFinialsManual;
+      state.crestingFinialsCustomTotal = Number(q.savedState.crestingFinialsCustomTotal) || 0;
+      state.lastAutoCrestingKey = q.savedState.lastAutoCrestingKey || null;
       state.includePeDrawings = !!q.savedState.includePeDrawings;
       state.peDrawingsOptional = !!q.savedState.peDrawingsOptional;
       state.peDrawingsPrice = q.savedState.peDrawingsPrice !== undefined ? Number(q.savedState.peDrawingsPrice) : 1950;
@@ -15267,6 +15334,9 @@ window.PDFGenerator = (function () {
         state.extraSideVents = [];
         state.includeCrestingFinials = false;
         state.crestingFinialsOptional = false;
+        state.crestingFinialsManual = false;
+        state.crestingFinialsCustomTotal = 0;
+        state.lastAutoCrestingKey = null;
         state.includePeDrawings = false;
         state.peDrawingsOptional = false;
         state.peDrawingsPrice = 1950;
@@ -15697,6 +15767,9 @@ window.PDFGenerator = (function () {
       state.extraSideVents = [];
       state.includeCrestingFinials = false;
       state.crestingFinialsOptional = false;
+      state.crestingFinialsManual = false;
+      state.crestingFinialsCustomTotal = 0;
+      state.lastAutoCrestingKey = null;
       renderAccessoriesSection();
       updateSummariesOnly();
       showToast("Cleared selected accessories");
@@ -15751,6 +15824,9 @@ window.PDFGenerator = (function () {
       state.extraSideVents = [];
       state.includeCrestingFinials = false;
       state.crestingFinialsOptional = false;
+      state.crestingFinialsManual = false;
+      state.crestingFinialsCustomTotal = 0;
+      state.lastAutoCrestingKey = null;
       state.includePeDrawings = false;
       state.peDrawingsOptional = false;
       state.peDrawingsPrice = 1950;
@@ -15884,6 +15960,7 @@ window.PDFGenerator = (function () {
       selOpposedGable.addEventListener("change", (e) => {
         state.opposedGableId = e.target.value || "NONE";
         if (state.opposedGableId === "NONE") state.opposedGableOptional = false;
+        renderAccessoriesSection();
         updateSummariesOnly();
       });
     }
@@ -15891,6 +15968,7 @@ window.PDFGenerator = (function () {
     if (chkOpposedGableOpt) {
       chkOpposedGableOpt.addEventListener("change", (e) => {
         state.opposedGableOptional = e.target.checked;
+        renderAccessoriesSection();
         updateSummariesOnly();
       });
     }
