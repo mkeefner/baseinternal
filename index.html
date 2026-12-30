@@ -1566,12 +1566,12 @@ select option:disabled {
                 </div>
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                   <select id="select-pe-drawings-price" class="form-control" style="width: auto; min-width: 125px; padding: 6px 8px; font-weight: 700;">
-                    <option value="1850" selected>$1,850</option>
-                    <option value="2450">$2,450</option>
-                    <option value="2850">$2,850</option>
+                    <option value="1950" selected>$1,950</option>
+                    <option value="2550">$2,550</option>
+                    <option value="2950">$2,950</option>
                     <option value="custom">Custom</option>
                   </select>
-                  <input type="number" id="input-pe-drawings-price" class="form-control" min="0" step="1" value="1850" style="width: 110px; padding: 6px 8px; font-weight: 700;" title="Editable price ($ USD)" />
+                  <input type="number" id="input-pe-drawings-price" class="form-control" min="0" step="1" value="1950" style="width: 110px; padding: 6px 8px; font-weight: 700;" title="Editable price ($ USD)" />
                   <label class="acc-opt-toggle" id="lbl-pe-drawings-opt" title="Show PE Stamped Drawings as Optional (price if added without adding to room total)">
                     <input type="checkbox" id="chk-pe-drawings-optional" />
                     <span>Optional</span>
@@ -1590,12 +1590,12 @@ select option:disabled {
                 </div>
                 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
                   <select id="select-shop-drawings-price" class="form-control" style="width: auto; min-width: 125px; padding: 6px 8px; font-weight: 700;">
-                    <option value="2350" selected>$2,350</option>
-                    <option value="2950">$2,950</option>
-                    <option value="3350">$3,350</option>
+                    <option value="2450" selected>$2,450</option>
+                    <option value="3050">$3,050</option>
+                    <option value="3450">$3,450</option>
                     <option value="custom">Custom</option>
                   </select>
-                  <input type="number" id="input-shop-drawings-price" class="form-control" min="0" step="1" value="2350" style="width: 110px; padding: 6px 8px; font-weight: 700;" title="Editable price ($ USD)" />
+                  <input type="number" id="input-shop-drawings-price" class="form-control" min="0" step="1" value="2450" style="width: 110px; padding: 6px 8px; font-weight: 700;" title="Editable price ($ USD)" />
                   <label class="acc-opt-toggle" id="lbl-shop-drawings-opt" title="Show Digital/Print Shop Drawings & PE Stamped Calc Package as Optional (price if added without adding to room total)">
                     <input type="checkbox" id="chk-shop-drawings-optional" />
                     <span>Optional</span>
@@ -1640,7 +1640,30 @@ select option:disabled {
               </span>
             </div>
             <div class="card-body">
-              <div style="font-size: 12.5px; color: var(--text-muted); margin-bottom: 10px;" id="glazing-area-summary-text"></div>
+              <div id="glazing-area-summary-text" style="display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 12.5px; color: var(--text-muted); margin-bottom: 10px; background: var(--bg-subtle); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px;">
+                <span>Room Glazing Area:</span>
+                <label style="display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--text-main);">
+                  Roof
+                  <input type="number" id="input-roof-sqft" min="0" step="1" class="form-control" style="width: 72px; padding: 3px 6px; font-weight: 700; text-align: right;" />
+                  sq ft
+                </label>
+                <span>+</span>
+                <label style="display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--text-main);">
+                  Walls
+                  <input type="number" id="input-wall-sqft" min="0" step="1" class="form-control" style="width: 72px; padding: 3px 6px; font-weight: 700; text-align: right;" />
+                  sq ft
+                </label>
+                <span>+</span>
+                <label style="display: inline-flex; align-items: center; gap: 4px; font-weight: 700; color: var(--text-main);">
+                  Gables
+                  <input type="number" id="input-gable-sqft" min="0" step="1" class="form-control" style="width: 72px; padding: 3px 6px; font-weight: 700; text-align: right;" />
+                  sq ft
+                </label>
+                <span>=</span>
+                <strong id="lbl-total-glazing-sqft" style="color: var(--primary);">0 Total Sq. Ft.</strong>
+                <button type="button" id="btn-reset-glazing-sqft" class="btn btn-outline btn-sm" style="display: none; padding: 2px 7px; font-size: 11px;">Reset to Model</button>
+                <span id="glazing-geneva-note" style="margin-left: 4px; color: var(--primary); font-weight: 700;"></span>
+              </div>
 
               <!-- Quick Preset Cards -->
               <div class="glazing-tier-cards" id="glazing-tier-cards"></div>
@@ -1682,22 +1705,30 @@ select option:disabled {
               </div>
               <div class="acc-list" id="acc-doors-windows-list"></div>
 
-              <!-- Motorized Ridge & Side Vents (3 to 14 Bays) -->
-              <div class="acc-category-title" style="margin-top: 18px;">
+              <!-- Motorized Ridge & Side Vents (3 to 14 Bays + Custom & Multi-Vent) -->
+              <div class="acc-category-title" style="margin-top: 18px; flex-wrap: wrap; gap: 6px;">
                 <span>Motorized Ridge &amp; Side Vents (w/ Thermostat &amp; Screens)</span>
-                <button type="button" class="btn btn-outline btn-sm" id="btn-match-vent-bays" style="padding: 3px 8px; font-size: 11px;">
-                  Match Room Bay Count
-                </button>
+                <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-add-ridge-vent" style="padding: 3px 8px; font-size: 11px;">
+                    + Add Ridge Vent
+                  </button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-add-side-vent" style="padding: 3px 8px; font-size: 11px;">
+                    + Add Side Vent
+                  </button>
+                  <button type="button" class="btn btn-outline btn-sm" id="btn-match-vent-bays" style="padding: 3px 8px; font-size: 11px;">
+                    Match Room Bay Count
+                  </button>
+                </div>
               </div>
               <div class="vent-selector-box">
                 <div class="form-grid" style="align-items: end;">
                   <div class="form-group col-6">
-                    <label for="select-ridge-vent">Motorized Ridge Vent w/ Thermostat &amp; Screens (3–14 Bay)</label>
+                    <label for="select-ridge-vent">Motorized Ridge Vent w/ Thermostat &amp; Screens (3–14 Bay or Custom)</label>
                     <select id="select-ridge-vent" class="form-control"></select>
                   </div>
                   <div class="form-group col-3">
-                    <label for="input-ridge-vent-qty">Ridge Qty (<span id="lbl-ridge-vent-max">Max 1</span>)</label>
-                    <input type="number" id="input-ridge-vent-qty" class="form-control" value="1" min="1" max="1" />
+                    <label for="input-ridge-vent-qty">Ridge Qty (<span id="lbl-ridge-vent-max">Max 20</span>)</label>
+                    <input type="number" id="input-ridge-vent-qty" class="form-control" value="1" min="1" max="20" />
                   </div>
                   <div class="form-group col-3" style="display: flex; align-items: center; min-height: 38px;">
                     <label class="acc-opt-toggle" id="lbl-ridge-vent-opt" style="width: 100%; justify-content: center; padding: 7px 8px;">
@@ -1705,21 +1736,49 @@ select option:disabled {
                       <span>Optional</span>
                     </label>
                   </div>
+                  <div id="ridge-vent-custom-box" class="form-group col-12" style="display: none; margin-top: 2px; background: #fff; border: 1px dashed var(--border); border-radius: 6px; padding: 8px 10px;">
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                      <span style="font-size: 12px; font-weight: 700; color: var(--primary);">Custom Ridge Vent:</span>
+                      <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600;">
+                        Bays:
+                        <input type="number" id="input-ridge-vent-custom-bays" class="form-control" min="1" max="50" value="3" style="width: 72px; padding: 4px 7px; font-weight: 700;" />
+                      </label>
+                      <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600;">
+                        Unit Price ($ USD):
+                        <input type="number" id="input-ridge-vent-custom-price" class="form-control" min="0" step="1" value="0" style="width: 105px; padding: 4px 7px; font-weight: 700;" />
+                      </label>
+                    </div>
+                  </div>
+                  <div id="extra-ridge-vents-list" class="col-12" style="display: flex; flex-direction: column; gap: 8px;"></div>
 
-                  <div class="form-group col-6" style="margin-top: 4px;">
-                    <label for="select-side-vent">Motorized Side Vent w/ Thermostat &amp; Screens (3–14 Bay)</label>
+                  <div class="form-group col-6" style="margin-top: 6px;">
+                    <label for="select-side-vent">Motorized Side Vent w/ Thermostat &amp; Screens (3–14 Bay or Custom)</label>
                     <select id="select-side-vent" class="form-control"></select>
                   </div>
-                  <div class="form-group col-3" style="margin-top: 4px;">
-                    <label for="input-side-vent-qty">Side Qty (<span id="lbl-side-vent-max">Max 1</span>)</label>
-                    <input type="number" id="input-side-vent-qty" class="form-control" value="1" min="1" max="1" />
+                  <div class="form-group col-3" style="margin-top: 6px;">
+                    <label for="input-side-vent-qty">Side Qty (<span id="lbl-side-vent-max">Max 20</span>)</label>
+                    <input type="number" id="input-side-vent-qty" class="form-control" value="1" min="1" max="20" />
                   </div>
-                  <div class="form-group col-3" style="margin-top: 4px; display: flex; align-items: center; min-height: 38px;">
+                  <div class="form-group col-3" style="margin-top: 6px; display: flex; align-items: center; min-height: 38px;">
                     <label class="acc-opt-toggle" id="lbl-side-vent-opt" style="width: 100%; justify-content: center; padding: 7px 8px;">
                       <input type="checkbox" id="chk-side-vent-optional" />
                       <span>Optional</span>
                     </label>
                   </div>
+                  <div id="side-vent-custom-box" class="form-group col-12" style="display: none; margin-top: 2px; background: #fff; border: 1px dashed var(--border); border-radius: 6px; padding: 8px 10px;">
+                    <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap;">
+                      <span style="font-size: 12px; font-weight: 700; color: var(--primary);">Custom Side Vent:</span>
+                      <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600;">
+                        Bays:
+                        <input type="number" id="input-side-vent-custom-bays" class="form-control" min="1" max="50" value="3" style="width: 72px; padding: 4px 7px; font-weight: 700;" />
+                      </label>
+                      <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600;">
+                        Unit Price ($ USD):
+                        <input type="number" id="input-side-vent-custom-price" class="form-control" min="0" step="1" value="0" style="width: 105px; padding: 4px 7px; font-weight: 700;" />
+                      </label>
+                    </div>
+                  </div>
+                  <div id="extra-side-vents-list" class="col-12" style="display: flex; flex-direction: column; gap: 8px;"></div>
                 </div>
               </div>
 
@@ -9760,7 +9819,7 @@ window.PDFGenerator = (function () {
       if (pricing.collarTiesCost > 0) {
         lineItems.push({
           title: "Collar Ties (Sierra Evenspan Requirement)",
-          subtitle: `Automatically included for Sierra Evenspan (${bays} bays × ${formatMoney(modelData.clearspanOrCollarTie)}/bay)`,
+          subtitle: `Included for Sierra Evenspan (${bays} bays × ${formatMoney(modelData.clearspanOrCollarTie)}/bay)`,
           qtyText: `${bays} Bays`,
           unitText: `${formatMoney(modelData.clearspanOrCollarTie)} / bay`,
           totalText: formatMoney(pricing.collarTiesCost)
@@ -10513,6 +10572,8 @@ window.PDFGenerator = (function () {
     basewallHeightUnit: "in",
     includeClearspan: false,
     clearspanOptional: false,
+    includeCollarTies: true,
+    collarTiesOptional: false,
     finishOption: "mill", // 'mill' (Geneva included), 'bronze', or 'white'
     sierraFinishBronze: true,
     sierraFinishWhite: false,
@@ -10533,22 +10594,29 @@ window.PDFGenerator = (function () {
     // Accessories State: map of accessory id -> quantity
     accessoryQtys: {},
     optionalAccessories: {}, // map of accessory id -> true (shown as optional, not added to grand total)
+    accessoryPriceOverrides: {}, // map of accessory id -> custom unit price ($ USD)
     ridgeVentId: "NONE",
     ridgeVentQty: 1,
     ridgeVentOptional: false,
+    ridgeVentCustomBays: 3,
+    ridgeVentCustomPrice: 0,
+    extraRidgeVents: [],
     sideVentId: "NONE",
     sideVentQty: 1,
     sideVentOptional: false,
+    sideVentCustomBays: 3,
+    sideVentCustomPrice: 0,
+    extraSideVents: [],
     includeCrestingFinials: false,
     crestingFinialsOptional: false,
 
     // Custom Options (PE Stamped Drawings with Calc Package + Shop Drawings + Custom Line Items)
     includePeDrawings: false,
     peDrawingsOptional: false,
-    peDrawingsPrice: 1850,
+    peDrawingsPrice: 1950,
     includeShopDrawings: false,
     shopDrawingsOptional: false,
-    shopDrawingsPrice: 2350,
+    shopDrawingsPrice: 2450,
     opposedGableId: "NONE",
     opposedGableOptional: false,
     customItems: [],
@@ -10562,6 +10630,13 @@ window.PDFGenerator = (function () {
     weightGlass: 0,
     weightGlassManual: false,
     lastAutoSqFt: null,
+    roofSqFtManual: false,
+    customRoofSqFt: 0,
+    wallSqFtManual: false,
+    customWallSqFt: 0,
+    gableSqFtManual: false,
+    customGableSqFt: 0,
+    lastAutoZoneSqFtKey: null,
     taxRate: 0,
     scTaxRate: 7,
     notes: "",
@@ -10596,14 +10671,14 @@ window.PDFGenerator = (function () {
   }
 
   const OPPOSED_GABLE_OPTIONS = {
-    "3x1": { label: "3 Bay Wide x 1 Bay Out", dims: `7' - 3 3/4"W x 2' - 10 3/4"L x 9' - 10 3/8"H`, price: 12089 },
-    "3x2": { label: "3 Bay Wide x 2 Bay Out", dims: `7' - 3 3/4"W x 5' - 5 5/8"L x 9' - 10 3/8"H`, price: 16176 },
-    "3x3": { label: "3 Bay Wide x 3 Bay Out", dims: `7' - 3 3/4"W x 8' - 0 1/2"L x 9' - 10 3/8"H`, price: 20262 },
-    "3x4": { label: "3 Bay Wide x 4 Bay Out", dims: `7' - 3 3/4"W x 10' - 7 3/8"L x 9' - 10 3/8"H`, price: 24349 },
-    "4x1": { label: "4 Bay Wide x 1 Bay Out", dims: `9' - 10 5/8"W x 2' - 10 3/4"L x 10' - 9"H`, price: 13998 },
-    "4x2": { label: "4 Bay Wide x 2 Bay Out", dims: `9' - 10 5/8"W x 5' - 5 5/8"L x 10' - 9"H`, price: 18648 },
-    "4x3": { label: "4 Bay Wide x 3 Bay Out", dims: `9' - 10 5/8"W x 8' - 0 1/2"L x 10' - 9"H`, price: 23299 },
-    "4x4": { label: "4 Bay Wide x 4 Bay Out", dims: `9' - 10 5/8"W x 10' - 7 3/8"L x 10' - 9"H`, price: 27950 }
+    "3x1": { label: "3 Bay Wide x 1 Bay Out", dims: `7' - 3 3/4"W x 2' - 10 3/4"L x 9' - 10 3/8"H`, price: 12089, roofSqFt: 58, wallGableSqFt: 50 },
+    "3x2": { label: "3 Bay Wide x 2 Bay Out", dims: `7' - 3 3/4"W x 5' - 5 5/8"L x 9' - 10 3/8"H`, price: 16176, roofSqFt: 84, wallGableSqFt: 86 },
+    "3x3": { label: "3 Bay Wide x 3 Bay Out", dims: `7' - 3 3/4"W x 8' - 0 1/2"L x 9' - 10 3/8"H`, price: 20262, roofSqFt: 110, wallGableSqFt: 122 },
+    "3x4": { label: "3 Bay Wide x 4 Bay Out", dims: `7' - 3 3/4"W x 10' - 7 3/8"L x 9' - 10 3/8"H`, price: 24349, roofSqFt: 136, wallGableSqFt: 158 },
+    "4x1": { label: "4 Bay Wide x 1 Bay Out", dims: `9' - 10 5/8"W x 2' - 10 3/4"L x 10' - 9"H`, price: 13998, roofSqFt: 72, wallGableSqFt: 58 },
+    "4x2": { label: "4 Bay Wide x 2 Bay Out", dims: `9' - 10 5/8"W x 5' - 5 5/8"L x 10' - 9"H`, price: 18648, roofSqFt: 104, wallGableSqFt: 94 },
+    "4x3": { label: "4 Bay Wide x 3 Bay Out", dims: `9' - 10 5/8"W x 8' - 0 1/2"L x 10' - 9"H`, price: 23299, roofSqFt: 136, wallGableSqFt: 130 },
+    "4x4": { label: "4 Bay Wide x 4 Bay Out", dims: `9' - 10 5/8"W x 10' - 7 3/8"L x 10' - 9"H`, price: 27950, roofSqFt: 168, wallGableSqFt: 166 }
   };
 
   function getGlazingTier(tierId) {
@@ -10680,14 +10755,25 @@ window.PDFGenerator = (function () {
     const isGableOptional = !!(state.gableOptional && gables > 0);
     const gablesCost = isGableOptional ? 0 : gablesFullCost;
 
-    // 3. Sierra Evenspan Collar Ties (auto-added for total number of bays when price > 0)
+    // 3. Sierra Evenspan Collar Ties (default included; can be removed or marked Optional)
+    let collarTiesAvailableCost = 0;
     let collarTiesCost = 0;
+    const isCollarTiesOptional = !!(
+      modelData.frameType === "Sierra" &&
+      modelData.frameDesign === "Evenspan" &&
+      modelData.clearspanOrCollarTie > 0 &&
+      state.collarTiesOptional &&
+      !state.includeCollarTies
+    );
     if (
       modelData.frameType === "Sierra" &&
       modelData.frameDesign === "Evenspan" &&
       modelData.clearspanOrCollarTie > 0
     ) {
-      collarTiesCost = bays * modelData.clearspanOrCollarTie;
+      collarTiesAvailableCost = bays * modelData.clearspanOrCollarTie;
+      if (state.includeCollarTies && !state.collarTiesOptional) {
+        collarTiesCost = collarTiesAvailableCost;
+      }
     }
 
     // 4. Geneva Clearspan Option (3-Bay price + Add Bay price * (bays - 3); can be Included or Optional)
@@ -10794,10 +10880,28 @@ window.PDFGenerator = (function () {
     const lenInches = parseInches(lengthOnly);
     const floorAreaSqFt = Math.round((projInches * lenInches) / 144);
 
-    const totalRoofSqFt = modelData.roofSqFt * bays;
-    const totalWallSqFt = modelData.wallSqFt * bays;
-    const totalGableSqFt = modelData.gableSqFt * gables;
-    const totalGlazingSqFt = totalRoofSqFt + totalWallSqFt + totalGableSqFt;
+    const ogGlazingSpec = state.opposedGableId && state.opposedGableId !== "NONE" ? OPPOSED_GABLE_OPTIONS[state.opposedGableId] : null;
+    const ogGlazingIncluded = !!ogGlazingSpec && !state.opposedGableOptional;
+    const autoRoofSqFt = modelData.roofSqFt * bays + (ogGlazingIncluded ? ogGlazingSpec.roofSqFt : 0);
+    const autoWallSqFt = modelData.wallSqFt * bays;
+    const autoGableSqFt = modelData.gableSqFt * gables + (ogGlazingIncluded ? ogGlazingSpec.wallGableSqFt : 0);
+    const zoneSqFtKey = `${modelData.frameType}_${modelData.model}_${bays}_${gables}_${ogGlazingIncluded ? state.opposedGableId : "NONE"}`;
+    if (state.lastAutoZoneSqFtKey !== zoneSqFtKey) {
+      state.lastAutoZoneSqFtKey = zoneSqFtKey;
+      if (!state.roofSqFtManual) state.customRoofSqFt = autoRoofSqFt;
+      if (!state.wallSqFtManual) state.customWallSqFt = autoWallSqFt;
+      if (!state.gableSqFtManual) state.customGableSqFt = autoGableSqFt;
+    }
+    const totalRoofSqFt = state.roofSqFtManual
+      ? Math.max(0, Number(state.customRoofSqFt) || 0)
+      : autoRoofSqFt;
+    const totalWallSqFt = state.wallSqFtManual
+      ? Math.max(0, Number(state.customWallSqFt) || 0)
+      : autoWallSqFt;
+    const totalGableSqFt = state.gableSqFtManual
+      ? Math.max(0, Number(state.customGableSqFt) || 0)
+      : autoGableSqFt;
+    const totalGlazingSqFt = Math.round((totalRoofSqFt + totalWallSqFt + totalGableSqFt) * 10) / 10;
 
     const autoGlassWeightLbs = Math.round(totalGlazingSqFt * 3.5 * 10) / 10;
     const autoAluminumWeightLbs = Math.round(totalGlazingSqFt * 2.25 * 10) / 10;
@@ -10947,14 +11051,18 @@ window.PDFGenerator = (function () {
       if (acc.category === "Doors & Windows" || acc.category === "Fans, Benches & Watering") {
         const qty = Number(state.accessoryQtys[acc.id]) || 0;
         if (qty > 0) {
-          const lineTotal = Math.round(qty * acc.price);
+          const unitPrice =
+            state.accessoryPriceOverrides && state.accessoryPriceOverrides[acc.id] !== undefined
+              ? Math.max(0, Number(state.accessoryPriceOverrides[acc.id]) || 0)
+              : acc.price;
+          const lineTotal = Math.round(qty * unitPrice);
           const isOpt = !!(state.optionalAccessories && state.optionalAccessories[acc.id]);
           const rec = {
             id: acc.id,
             category: acc.category,
             name: acc.name,
             qty,
-            price: acc.price,
+            price: unitPrice,
             total: lineTotal,
             optional: isOpt
           };
@@ -10969,68 +11077,64 @@ window.PDFGenerator = (function () {
       }
     });
 
-    // Motorized Ridge Vent (enforce vent bays <= room bays)
+    // Motorized Ridge & Side Vents (supports catalog 3–14 bays, Custom Size, and combining multiple vents)
     const maxAllowedVentBays = Math.min(14, Math.max(3, bays));
-    if (state.ridgeVentId && state.ridgeVentId !== "NONE") {
-      let rv = DATA.accessories.find((a) => a.id === state.ridgeVentId);
-      if (rv && rv.bays > bays) {
-        state.ridgeVentId = `ridge_vent_${maxAllowedVentBays}`;
-        rv = DATA.accessories.find((a) => a.id === state.ridgeVentId);
-      }
-      if (rv) {
-        const maxVentQty = modelData.frameDesign === "Evenspan" ? 2 : 1;
-        state.ridgeVentQty = Math.min(maxVentQty, Math.max(1, Number(state.ridgeVentQty) || 1));
-        const qty = state.ridgeVentQty;
-        const lineTotal = Math.round(qty * rv.price);
-        const rec = {
-          id: rv.id,
-          category: rv.category,
-          name: rv.name,
+    const maxVentQty = 20;
+    function pushVentSelection(category, ventTypeLabel, ventId, rawQty, isOpt, customBays, customPrice, keySuffix) {
+      if (!ventId || ventId === "NONE") return;
+      const qty = Math.min(maxVentQty, Math.max(1, Number(rawQty) || 1));
+      let rec = null;
+      if (ventId === "CUSTOM") {
+        const cBays = Math.max(1, Number(customBays) || 1);
+        const cPrice = Math.round(Math.max(0, Number(customPrice) || 0));
+        rec = {
+          id: `${ventTypeLabel.toLowerCase()}_vent_custom_${keySuffix}`,
+          category,
+          name: `${cBays} Bay Custom Motorized ${ventTypeLabel} Vent w/ thermostat & Screens`,
           qty,
-          price: rv.price,
-          total: lineTotal,
-          optional: !!state.ridgeVentOptional
+          price: cPrice,
+          total: Math.round(qty * cPrice),
+          optional: !!isOpt
         };
-        if (state.ridgeVentOptional) {
-          optionalAccessoriesTotal += lineTotal;
-          optionalAccessories.push(rec);
-        } else {
-          accessoriesTotal += lineTotal;
-          selectedAccessories.push(rec);
+      } else {
+        let v = DATA.accessories.find((a) => a.id === ventId);
+        if (v && v.bays > bays) {
+          const fallbackId = `${ventTypeLabel.toLowerCase()}_vent_${maxAllowedVentBays}`;
+          v = DATA.accessories.find((a) => a.id === fallbackId);
         }
+        if (v) {
+          rec = {
+            id: v.id,
+            category: v.category,
+            name: v.name,
+            qty,
+            price: v.price,
+            total: Math.round(qty * v.price),
+            optional: !!isOpt
+          };
+        }
+      }
+      if (!rec) return;
+      if (rec.optional) {
+        optionalAccessoriesTotal += rec.total;
+        optionalAccessories.push(rec);
+      } else {
+        accessoriesTotal += rec.total;
+        selectedAccessories.push(rec);
       }
     }
 
-    // Motorized Side Vent (enforce vent bays <= room bays)
-    if (state.sideVentId && state.sideVentId !== "NONE") {
-      let sv = DATA.accessories.find((a) => a.id === state.sideVentId);
-      if (sv && sv.bays > bays) {
-        state.sideVentId = `side_vent_${maxAllowedVentBays}`;
-        sv = DATA.accessories.find((a) => a.id === state.sideVentId);
-      }
-      if (sv) {
-        const maxVentQty = modelData.frameDesign === "Evenspan" ? 2 : 1;
-        state.sideVentQty = Math.min(maxVentQty, Math.max(1, Number(state.sideVentQty) || 1));
-        const qty = state.sideVentQty;
-        const lineTotal = Math.round(qty * sv.price);
-        const rec = {
-          id: sv.id,
-          category: sv.category,
-          name: sv.name,
-          qty,
-          price: sv.price,
-          total: lineTotal,
-          optional: !!state.sideVentOptional
-        };
-        if (state.sideVentOptional) {
-          optionalAccessoriesTotal += lineTotal;
-          optionalAccessories.push(rec);
-        } else {
-          accessoriesTotal += lineTotal;
-          selectedAccessories.push(rec);
-        }
-      }
-    }
+    state.ridgeVentQty = Math.min(maxVentQty, Math.max(1, Number(state.ridgeVentQty) || 1));
+    pushVentSelection("Motorized Ridge Vents", "Ridge", state.ridgeVentId, state.ridgeVentQty, state.ridgeVentOptional, state.ridgeVentCustomBays, state.ridgeVentCustomPrice, "main");
+    (state.extraRidgeVents || []).forEach((ev, idx) => {
+      if (ev) pushVentSelection("Motorized Ridge Vents", "Ridge", ev.id, ev.qty, ev.optional, ev.customBays, ev.customPrice, `extra_${idx}`);
+    });
+
+    state.sideVentQty = Math.min(maxVentQty, Math.max(1, Number(state.sideVentQty) || 1));
+    pushVentSelection("Motorized Side Vents", "Side", state.sideVentId, state.sideVentQty, state.sideVentOptional, state.sideVentCustomBays, state.sideVentCustomPrice, "main");
+    (state.extraSideVents || []).forEach((ev, idx) => {
+      if (ev) pushVentSelection("Motorized Side Vents", "Side", ev.id, ev.qty, ev.optional, ev.customBays, ev.customPrice, `extra_${idx}`);
+    });
 
     // Cresting & Finials ($250 per bay — Included or Optional)
     const crestingRatePerBay = 250;
@@ -11129,6 +11233,16 @@ window.PDFGenerator = (function () {
         qtyText: `${gables} Gable${gables === 1 ? "" : "s"}`,
         unitText: fmtMoney(modelData.gableEndPrice),
         total: gablesFullCost
+      });
+    }
+    if (isCollarTiesOptional && collarTiesAvailableCost > 0) {
+      optionalRoomOptions.push({
+        category: "Structural Option",
+        name: "Collar Ties (Sierra Evenspan)",
+        subtitle: `${bays} Bays × ${fmtMoney(modelData.clearspanOrCollarTie)}/bay`,
+        qtyText: `${bays} Bays`,
+        unitText: `${fmtMoney(modelData.clearspanOrCollarTie)}/bay`,
+        total: collarTiesAvailableCost
       });
     }
     if (isClearspanOptional && clearspanAvailableCost > 0) {
@@ -11322,6 +11436,8 @@ window.PDFGenerator = (function () {
       })(),
       includeClearspan: state.includeClearspan,
       clearspanOptional: isClearspanOptional,
+      includeCollarTies: state.includeCollarTies,
+      collarTiesOptional: isCollarTiesOptional,
       finishOption: state.finishOption,
       finishOptional: !!state.finishOptional,
       finishLabel,
@@ -11348,6 +11464,7 @@ window.PDFGenerator = (function () {
         gablesCost,
         gablesFullCost,
         collarTiesCost,
+        collarTiesAvailableCost,
         clearspanAvailableCost,
         clearspanCost,
         finishAvailableUpgradeCost,
@@ -12065,15 +12182,46 @@ window.PDFGenerator = (function () {
 
     if (modelData.frameType === "Sierra") {
       if (modelData.frameDesign === "Evenspan" && modelData.clearspanOrCollarTie > 0) {
+        const ctChecked = state.includeCollarTies && !state.collarTiesOptional;
+        const ctOptChecked = state.collarTiesOptional && !state.includeCollarTies;
         container.innerHTML = `
-          <div class="structural-box auto-included">
+          <div class="structural-box ${ctChecked ? "auto-included" : "optional-upgrade"}" style="${ctOptChecked ? "background: #fdf8ef; border-color: #ecc98e;" : !ctChecked ? "background: var(--bg-subtle); border-color: var(--border);" : ""}">
             <div class="structural-info">
-              <h4>✓ Collar Ties Included (Sierra Evenspan)</h4>
-              <p>Auto-included for all ${bays} bays (${bays} × ${fmtMoney(modelData.clearspanOrCollarTie)}/bay).</p>
+              <label class="checkbox-label" style="font-size: 14px; color: var(--primary);">
+                <input type="checkbox" id="chk-include-collar-ties" ${ctChecked ? "checked" : ""} />
+                <span>Include Collar Ties (Sierra Evenspan)</span>
+              </label>
+              <p style="margin-top: 4px; margin-left: 23px;">
+                ${bays} bays × ${fmtMoney(modelData.clearspanOrCollarTie)}/bay = <strong>${fmtMoney(pricing.collarTiesAvailableCost)}</strong>${ctOptChecked ? ' <strong style="color:#8f4f10;">(Quoted as Optional — not in total)</strong>' : !ctChecked ? ' <span style="color: var(--text-muted);">(Removed — $0)</span>' : ""}
+              </p>
             </div>
-            <div class="structural-price-tag">+${fmtMoney(pricing.collarTiesCost)}</div>
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+              <label class="acc-opt-toggle ${ctOptChecked ? "active" : ""}" title="Show Collar Ties as an Optional add-on (price if added, not in room total)">
+                <input type="checkbox" id="chk-collar-ties-optional" ${ctOptChecked ? "checked" : ""} />
+                <span>Optional</span>
+              </label>
+              <div class="structural-price-tag">
+                ${ctChecked ? `+${fmtMoney(pricing.collarTiesCost)}` : ctOptChecked ? `+${fmtMoney(pricing.collarTiesAvailableCost)} Opt` : "$0"}
+              </div>
+            </div>
           </div>
         `;
+        const chkCt = document.getElementById("chk-include-collar-ties");
+        if (chkCt) {
+          chkCt.addEventListener("change", (e) => {
+            state.includeCollarTies = e.target.checked;
+            if (state.includeCollarTies) state.collarTiesOptional = false;
+            updateSummariesOnly();
+          });
+        }
+        const chkCtOpt = document.getElementById("chk-collar-ties-optional");
+        if (chkCtOpt) {
+          chkCtOpt.addEventListener("change", (e) => {
+            state.collarTiesOptional = e.target.checked;
+            if (state.collarTiesOptional) state.includeCollarTies = false;
+            updateSummariesOnly();
+          });
+        }
       } else {
         container.innerHTML = `
           <div class="structural-box">
@@ -12299,11 +12447,23 @@ window.PDFGenerator = (function () {
     const roofSqFt = specs.totalRoofSqFt;
     const wallGableSqFt = specs.totalWallSqFt + specs.totalGableSqFt;
 
-    document.getElementById("glazing-area-summary-text").innerHTML =
-      `Room Glazing Area: <strong>Roof ${specs.totalRoofSqFt} sq ft</strong> + <strong>Walls ${specs.totalWallSqFt} sq ft</strong> + <strong>Gables ${specs.totalGableSqFt} sq ft</strong> = <strong>${totalSqFt} Total Sq. Ft.</strong>` +
-      (isGeneva
-        ? ` <span style="margin-left: 8px; color: var(--primary); font-weight: 700;">("Clear Insulated" Glazing available for Geneva)</span>`
-        : "");
+    const inpRoofSqFt = document.getElementById("input-roof-sqft");
+    const inpWallSqFt = document.getElementById("input-wall-sqft");
+    const inpGableSqFt = document.getElementById("input-gable-sqft");
+    const lblTotalSqFt = document.getElementById("lbl-total-glazing-sqft");
+    const btnResetSqFt = document.getElementById("btn-reset-glazing-sqft");
+    const genevaNoteEl = document.getElementById("glazing-geneva-note");
+    if (inpRoofSqFt && document.activeElement !== inpRoofSqFt) inpRoofSqFt.value = specs.totalRoofSqFt;
+    if (inpWallSqFt && document.activeElement !== inpWallSqFt) inpWallSqFt.value = specs.totalWallSqFt;
+    if (inpGableSqFt && document.activeElement !== inpGableSqFt) inpGableSqFt.value = specs.totalGableSqFt;
+    if (lblTotalSqFt) lblTotalSqFt.textContent = `${totalSqFt} Total Sq. Ft.`;
+    if (btnResetSqFt) {
+      const anySqFtEdited = !!(state.roofSqFtManual || state.wallSqFtManual || state.gableSqFtManual);
+      btnResetSqFt.style.display = anySqFtEdited ? "inline-flex" : "none";
+    }
+    if (genevaNoteEl) {
+      genevaNoteEl.textContent = isGeneva ? '("Clear Insulated" Glazing available for Geneva)' : "";
+    }
 
     const g70Rate = getGlazingTier("g70").ratePerSqFt || 13.75;
     const bestRate = getGlazingTier("55_27").ratePerSqFt || 24.0;
@@ -12598,27 +12758,40 @@ window.PDFGenerator = (function () {
   // Render Catalog Accessories (Doors/Windows, Motorized Vents, Fans/Benches)
   function renderAccessoriesSection() {
     if (!state.optionalAccessories) state.optionalAccessories = {};
+    if (!state.accessoryPriceOverrides) state.accessoryPriceOverrides = {};
+
+    function formatAccPriceLine(unitPrice, qty, isOpt) {
+      if (qty > 0) {
+        return isOpt
+          ? `${fmtMoney(unitPrice)} each • <strong style="color: #8f4f10;">Optional (not in total): +${fmtMoney(qty * unitPrice)} if added</strong>`
+          : `${fmtMoney(unitPrice)} each • <strong>Included: ${fmtMoney(qty * unitPrice)}</strong>`;
+      }
+      return `${fmtMoney(unitPrice)} each`;
+    }
 
     function buildStepperListHTML(categoryName) {
       const items = DATA.accessories.filter((a) => a.category === categoryName);
       return items
         .map((item) => {
           const qty = Number(state.accessoryQtys[item.id]) || 0;
+          const unitPrice =
+            state.accessoryPriceOverrides[item.id] !== undefined
+              ? Math.max(0, Number(state.accessoryPriceOverrides[item.id]) || 0)
+              : item.price;
           const isOpt = qty > 0 && !!state.optionalAccessories[item.id];
           const rowClass = qty > 0 ? (isOpt ? "optional-item" : "selected") : "";
-          const priceLine =
-            qty > 0
-              ? isOpt
-                ? `${fmtMoney(item.price)} each • <strong style="color: #8f4f10;">Optional (not in total): +${fmtMoney(qty * item.price)} if added</strong>`
-                : `${fmtMoney(item.price)} each • <strong>Included: ${fmtMoney(qty * item.price)}</strong>`
-              : `${fmtMoney(item.price)} each`;
+          const priceLine = formatAccPriceLine(unitPrice, qty, isOpt);
           return `
-            <div class="acc-item-row ${rowClass}">
-              <div class="acc-item-info">
+            <div class="acc-item-row ${rowClass}" style="flex-wrap: wrap; gap: 8px;">
+              <div class="acc-item-info" style="min-width: 200px;">
                 <div class="acc-item-name">${item.name}</div>
-                <div class="acc-item-price">${priceLine}</div>
+                <div class="acc-item-price" data-acc-price-line="${item.id}">${priceLine}</div>
               </div>
-              <div style="display: inline-flex; align-items: center; gap: 8px;">
+              <div style="display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap;">
+                <label style="display: inline-flex; align-items: center; gap: 3px; font-size: 11.5px; color: var(--text-muted); font-weight: 700;" title="Edit unit price ($ USD)">
+                  $
+                  <input type="number" class="form-control" data-acc-price="${item.id}" min="0" step="1" value="${unitPrice}" style="width: 78px; padding: 3px 6px; font-size: 12px; font-weight: 700; text-align: right;" />
+                </label>
                 <label class="acc-opt-toggle ${isOpt ? "active" : ""}" title="Show as Optional add-on (displays price if added without adding to room total)">
                   <input type="checkbox" data-acc-opt="${item.id}" ${isOpt ? "checked" : ""} />
                   <span>Optional</span>
@@ -12678,19 +12851,31 @@ window.PDFGenerator = (function () {
           updateSummariesOnly();
         });
       });
+      container.querySelectorAll("[data-acc-price]").forEach((inp) => {
+        inp.addEventListener("input", (e) => {
+          const id = e.currentTarget.getAttribute("data-acc-price");
+          const val = Math.max(0, Number(e.currentTarget.value) || 0);
+          state.accessoryPriceOverrides[id] = val;
+          const qty = Number(state.accessoryQtys[id]) || 0;
+          const isOpt = qty > 0 && !!state.optionalAccessories[id];
+          const lineEl = container.querySelector(`[data-acc-price-line="${id}"]`);
+          if (lineEl) lineEl.innerHTML = formatAccPriceLine(val, qty, isOpt);
+          updateSummariesOnly();
+        });
+      });
     });
 
-    // Populate Motorized Ridge Vent & Side Vent dropdowns (only options <= selected room bays)
+    // Populate Motorized Ridge Vent & Side Vent dropdowns (only options <= selected room bays, plus Custom Size)
     const currentBays = Number(state.bays) || 3;
     const maxVentBays = Math.min(14, Math.max(3, currentBays));
 
-    if (state.ridgeVentId && state.ridgeVentId !== "NONE") {
+    if (state.ridgeVentId && state.ridgeVentId !== "NONE" && state.ridgeVentId !== "CUSTOM") {
       const curRv = DATA.accessories.find((a) => a.id === state.ridgeVentId);
       if (curRv && curRv.bays > currentBays) {
         state.ridgeVentId = `ridge_vent_${maxVentBays}`;
       }
     }
-    if (state.sideVentId && state.sideVentId !== "NONE") {
+    if (state.sideVentId && state.sideVentId !== "NONE" && state.sideVentId !== "CUSTOM") {
       const curSv = DATA.accessories.find((a) => a.id === state.sideVentId);
       if (curSv && curSv.bays > currentBays) {
         state.sideVentId = `side_vent_${maxVentBays}`;
@@ -12704,27 +12889,26 @@ window.PDFGenerator = (function () {
       (a) => a.category === "Motorized Side Vents" && a.bays <= currentBays
     );
 
+    function buildVentOptionsHTML(items, selectedId) {
+      return (
+        `<option value="NONE" ${selectedId === "NONE" ? "selected" : ""}>None Selected ($0)</option>` +
+        items
+          .map(
+            (v) =>
+              `<option value="${v.id}" ${selectedId === v.id ? "selected" : ""}>${v.name} — ${fmtMoney(v.price)}</option>`
+          )
+          .join("") +
+        `<option value="CUSTOM" ${selectedId === "CUSTOM" ? "selected" : ""}>Custom Size (Enter Bays &amp; Price)</option>`
+      );
+    }
+
     const ridgeSelect = document.getElementById("select-ridge-vent");
-    ridgeSelect.innerHTML =
-      `<option value="NONE" ${state.ridgeVentId === "NONE" ? "selected" : ""}>None Selected ($0)</option>` +
-      ridgeVents
-        .map(
-          (rv) =>
-            `<option value="${rv.id}" ${state.ridgeVentId === rv.id ? "selected" : ""}>${rv.name} — ${fmtMoney(rv.price)}</option>`
-        )
-        .join("");
+    ridgeSelect.innerHTML = buildVentOptionsHTML(ridgeVents, state.ridgeVentId);
 
     const sideSelect = document.getElementById("select-side-vent");
-    sideSelect.innerHTML =
-      `<option value="NONE" ${state.sideVentId === "NONE" ? "selected" : ""}>None Selected ($0)</option>` +
-      sideVents
-        .map(
-          (sv) =>
-            `<option value="${sv.id}" ${state.sideVentId === sv.id ? "selected" : ""}>${sv.name} — ${fmtMoney(sv.price)}</option>`
-        )
-        .join("");
+    sideSelect.innerHTML = buildVentOptionsHTML(sideVents, state.sideVentId);
 
-    const maxVentQty = state.frameDesign === "Evenspan" ? 2 : 1;
+    const maxVentQty = 20;
     state.ridgeVentQty = Math.min(maxVentQty, Math.max(1, Number(state.ridgeVentQty) || 1));
     state.sideVentQty = Math.min(maxVentQty, Math.max(1, Number(state.sideVentQty) || 1));
 
@@ -12740,6 +12924,20 @@ window.PDFGenerator = (function () {
     if (rvMaxLbl) rvMaxLbl.textContent = `Max ${maxVentQty}`;
     if (svMaxLbl) svMaxLbl.textContent = `Max ${maxVentQty}`;
 
+    const rvCustomBox = document.getElementById("ridge-vent-custom-box");
+    const rvCustomBays = document.getElementById("input-ridge-vent-custom-bays");
+    const rvCustomPrice = document.getElementById("input-ridge-vent-custom-price");
+    if (rvCustomBox) rvCustomBox.style.display = state.ridgeVentId === "CUSTOM" ? "block" : "none";
+    if (rvCustomBays && document.activeElement !== rvCustomBays) rvCustomBays.value = state.ridgeVentCustomBays || 3;
+    if (rvCustomPrice && document.activeElement !== rvCustomPrice) rvCustomPrice.value = state.ridgeVentCustomPrice || 0;
+
+    const svCustomBox = document.getElementById("side-vent-custom-box");
+    const svCustomBays = document.getElementById("input-side-vent-custom-bays");
+    const svCustomPrice = document.getElementById("input-side-vent-custom-price");
+    if (svCustomBox) svCustomBox.style.display = state.sideVentId === "CUSTOM" ? "block" : "none";
+    if (svCustomBays && document.activeElement !== svCustomBays) svCustomBays.value = state.sideVentCustomBays || 3;
+    if (svCustomPrice && document.activeElement !== svCustomPrice) svCustomPrice.value = state.sideVentCustomPrice || 0;
+
     const chkRvOpt = document.getElementById("chk-ridge-vent-optional");
     const lblRvOpt = document.getElementById("lbl-ridge-vent-opt");
     if (chkRvOpt) {
@@ -12754,6 +12952,126 @@ window.PDFGenerator = (function () {
       chkSvOpt.checked = !!state.sideVentOptional;
       if (lblSvOpt) lblSvOpt.classList.toggle("active", svActive);
     }
+
+    // Render additional combined Ridge & Side vents (e.g., 10-Bay + 11-Bay for 21-Bay room)
+    function renderExtraVentList(containerId, listArr, catalogItems, kindLabel) {
+      const wrap = document.getElementById(containerId);
+      if (!wrap) return;
+      if (!Array.isArray(listArr) || listArr.length === 0) {
+        wrap.innerHTML = "";
+        return;
+      }
+      wrap.innerHTML = listArr
+        .map((ev, idx) => {
+          const optActive = ev.id !== "NONE" && !!ev.optional;
+          return `
+            <div style="background: #ffffff; border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px;">
+              <div style="display: grid; grid-template-columns: 1fr 90px 105px auto; gap: 8px; align-items: end;">
+                <div>
+                  <label style="font-size: 11px; color: var(--text-muted); font-weight: 700;">Additional ${kindLabel} Vent #${idx + 2}</label>
+                  <select class="form-control extra-vent-select" data-kind="${kindLabel}" data-idx="${idx}">
+                    ${buildVentOptionsHTML(catalogItems, ev.id || "NONE")}
+                  </select>
+                </div>
+                <div>
+                  <label style="font-size: 11px; color: var(--text-muted); font-weight: 700;">Qty</label>
+                  <input type="number" class="form-control extra-vent-qty" data-kind="${kindLabel}" data-idx="${idx}" min="1" max="20" value="${Math.min(20, Math.max(1, Number(ev.qty) || 1))}" />
+                </div>
+                <div>
+                  <label class="acc-opt-toggle ${optActive ? "active" : ""}" style="width: 100%; justify-content: center; padding: 7px 8px;">
+                    <input type="checkbox" class="extra-vent-opt" data-kind="${kindLabel}" data-idx="${idx}" ${ev.optional ? "checked" : ""} />
+                    <span>Optional</span>
+                  </label>
+                </div>
+                <div>
+                  <button type="button" class="btn btn-outline btn-sm extra-vent-remove" data-kind="${kindLabel}" data-idx="${idx}" title="Remove this vent" style="padding: 6px 10px; color: #b91c1c; border-color: #fca5a5;">✕</button>
+                </div>
+              </div>
+              ${ev.id === "CUSTOM" ? `
+                <div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 8px; padding-top: 8px; border-top: 1px dashed var(--border);">
+                  <span style="font-size: 12px; font-weight: 700; color: var(--primary);">Custom ${kindLabel} Vent:</span>
+                  <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600;">
+                    Bays:
+                    <input type="number" class="form-control extra-vent-custom-bays" data-kind="${kindLabel}" data-idx="${idx}" min="1" max="50" value="${ev.customBays || 3}" style="width: 72px; padding: 4px 7px; font-weight: 700;" />
+                  </label>
+                  <label style="display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600;">
+                    Unit Price ($ USD):
+                    <input type="number" class="form-control extra-vent-custom-price" data-kind="${kindLabel}" data-idx="${idx}" min="0" step="1" value="${ev.customPrice || 0}" style="width: 105px; padding: 4px 7px; font-weight: 700;" />
+                  </label>
+                </div>
+              ` : ""}
+            </div>
+          `;
+        })
+        .join("");
+
+      const getArr = (k) => (k === "Ridge" ? state.extraRidgeVents : state.extraSideVents);
+      wrap.querySelectorAll(".extra-vent-select").forEach((el) => {
+        el.addEventListener("change", (e) => {
+          const idx = Number(e.target.dataset.idx);
+          const arr = getArr(e.target.dataset.kind);
+          if (arr[idx]) {
+            arr[idx].id = e.target.value;
+            if (arr[idx].id === "NONE") arr[idx].optional = false;
+            renderAccessoriesSection();
+            updateSummariesOnly();
+          }
+        });
+      });
+      wrap.querySelectorAll(".extra-vent-qty").forEach((el) => {
+        el.addEventListener("input", (e) => {
+          const idx = Number(e.target.dataset.idx);
+          const arr = getArr(e.target.dataset.kind);
+          if (arr[idx]) {
+            arr[idx].qty = Math.min(20, Math.max(1, Number(e.target.value) || 1));
+            updateSummariesOnly();
+          }
+        });
+      });
+      wrap.querySelectorAll(".extra-vent-opt").forEach((el) => {
+        el.addEventListener("change", (e) => {
+          const idx = Number(e.target.dataset.idx);
+          const arr = getArr(e.target.dataset.kind);
+          if (arr[idx]) {
+            arr[idx].optional = e.target.checked;
+            renderAccessoriesSection();
+            updateSummariesOnly();
+          }
+        });
+      });
+      wrap.querySelectorAll(".extra-vent-custom-bays").forEach((el) => {
+        el.addEventListener("input", (e) => {
+          const idx = Number(e.target.dataset.idx);
+          const arr = getArr(e.target.dataset.kind);
+          if (arr[idx]) {
+            arr[idx].customBays = Math.max(1, Number(e.target.value) || 1);
+            updateSummariesOnly();
+          }
+        });
+      });
+      wrap.querySelectorAll(".extra-vent-custom-price").forEach((el) => {
+        el.addEventListener("input", (e) => {
+          const idx = Number(e.target.dataset.idx);
+          const arr = getArr(e.target.dataset.kind);
+          if (arr[idx]) {
+            arr[idx].customPrice = Math.max(0, Number(e.target.value) || 0);
+            updateSummariesOnly();
+          }
+        });
+      });
+      wrap.querySelectorAll(".extra-vent-remove").forEach((el) => {
+        el.addEventListener("click", (e) => {
+          const idx = Number(e.currentTarget.dataset.idx);
+          const arr = getArr(e.currentTarget.dataset.kind);
+          arr.splice(idx, 1);
+          renderAccessoriesSection();
+          updateSummariesOnly();
+        });
+      });
+    }
+
+    renderExtraVentList("extra-ridge-vents-list", state.extraRidgeVents, ridgeVents, "Ridge");
+    renderExtraVentList("extra-side-vents-list", state.extraSideVents, sideVents, "Side");
 
     // Render Cresting & Finials ($250 per bay)
     const crestContainer = document.getElementById("cresting-finials-container");
@@ -12942,17 +13260,30 @@ window.PDFGenerator = (function () {
         : "0 Gables";
 
     let structuralRowHTML = "";
-    if (modelData.frameType === "Sierra" && pricing.collarTiesCost > 0) {
-      structuralRowHTML = `
-        <tr data-row-key="structural">
-          <td>
-            <div class="item-main">Collar Ties (Sierra Evenspan)</div>
-            <div class="item-sub">Automatically included for total number of bays (${bays} bays × ${fmtMoney(modelData.clearspanOrCollarTie)}/bay)</div>
-          </td>
-          <td>${bays} Bays @ ${fmtMoney(modelData.clearspanOrCollarTie)}</td>
-          <td class="num"><strong>${fmtMoney(pricing.collarTiesCost)}</strong></td>
-        </tr>
-      `;
+    if (modelData.frameType === "Sierra" && modelData.frameDesign === "Evenspan" && modelData.clearspanOrCollarTie > 0) {
+      if (pricing.collarTiesCost > 0) {
+        structuralRowHTML = `
+          <tr data-row-key="structural">
+            <td>
+              <div class="item-main">Collar Ties (Sierra Evenspan)</div>
+              <div class="item-sub">Included for total number of bays (${bays} bays × ${fmtMoney(modelData.clearspanOrCollarTie)}/bay)</div>
+            </td>
+            <td>${bays} Bays @ ${fmtMoney(modelData.clearspanOrCollarTie)}</td>
+            <td class="num"><strong>${fmtMoney(pricing.collarTiesCost)}</strong></td>
+          </tr>
+        `;
+      } else if (quoteState.collarTiesOptional) {
+        structuralRowHTML = `
+          <tr data-row-key="structural">
+            <td>
+              <div class="item-main">Collar Ties (Sierra Evenspan — Optional, See Below)</div>
+              <div class="item-sub">Quoted as optional add-on (${bays} bays × ${fmtMoney(modelData.clearspanOrCollarTie)}/bay = ${fmtMoney(pricing.collarTiesAvailableCost)})</div>
+            </td>
+            <td>Optional</td>
+            <td class="num">$0</td>
+          </tr>
+        `;
+      }
     } else if (modelData.frameType === "Geneva" && modelData.clearspanOrCollarTie > 0) {
       if (includeClearspan) {
         structuralRowHTML = `
@@ -13681,17 +14012,30 @@ window.PDFGenerator = (function () {
       </tr>
     `);
 
-    if (modelData.frameType === "Sierra" && pricing.collarTiesCost > 0) {
-      rows.push(`
-        <tr style="background: #eef4fc;">
-          <td>
-            <div class="item-main">Collar Ties (Sierra Evenspan Auto-Added)</div>
-            <div class="item-sub">Added for total number of bays (${bays} bays)</div>
-          </td>
-          <td>${bays} × ${fmtMoney(modelData.clearspanOrCollarTie)}</td>
-          <td class="num"><strong>${fmtMoney(pricing.collarTiesCost)}</strong></td>
-        </tr>
-      `);
+    if (modelData.frameType === "Sierra" && modelData.frameDesign === "Evenspan" && modelData.clearspanOrCollarTie > 0) {
+      if (pricing.collarTiesCost > 0) {
+        rows.push(`
+          <tr style="background: #eef4fc;">
+            <td>
+              <div class="item-main">Collar Ties (Sierra Evenspan)</div>
+              <div class="item-sub">Added for total number of bays (${bays} bays)</div>
+            </td>
+            <td>${bays} × ${fmtMoney(modelData.clearspanOrCollarTie)}</td>
+            <td class="num"><strong>${fmtMoney(pricing.collarTiesCost)}</strong></td>
+          </tr>
+        `);
+      } else if (quoteState.collarTiesOptional) {
+        rows.push(`
+          <tr>
+            <td>
+              <div class="item-main" style="color: var(--text-muted);">Collar Ties (Optional — See Below)</div>
+              <div class="item-sub">Optional add-on: ${fmtMoney(pricing.collarTiesAvailableCost)} (${bays} × ${fmtMoney(modelData.clearspanOrCollarTie)})</div>
+            </td>
+            <td>Optional</td>
+            <td class="num" style="color: var(--text-muted);">$0</td>
+          </tr>
+        `);
+      }
     } else if (modelData.frameType === "Geneva" && modelData.clearspanOrCollarTie > 0) {
       if (state.includeClearspan) {
         rows.push(`
@@ -13796,7 +14140,7 @@ window.PDFGenerator = (function () {
     }
     if (inpPe && document.activeElement !== inpPe) inpPe.value = peVal;
     if (selPe) {
-      selPe.value = ["1850", "2450", "2850"].includes(String(peVal)) ? String(peVal) : "custom";
+      selPe.value = ["1950", "2550", "2950"].includes(String(peVal)) ? String(peVal) : "custom";
     }
     if (lblPeStatus) {
       if (peInc) {
@@ -13804,7 +14148,7 @@ window.PDFGenerator = (function () {
       } else if (peOpt) {
         lblPeStatus.innerHTML = `<strong style="color: #8f4f10;">Optional (not in total): +${fmtMoney(peVal)} USD if added</strong>`;
       } else {
-        lblPeStatus.textContent = `Preset ($1,850 / $2,450 / $2,850) or edit custom price ($ USD)`;
+        lblPeStatus.textContent = `Preset ($1,950 / $2,550 / $2,950) or edit custom price ($ USD)`;
       }
     }
 
@@ -13828,7 +14172,7 @@ window.PDFGenerator = (function () {
     }
     if (inpShop && document.activeElement !== inpShop) inpShop.value = shopVal;
     if (selShop) {
-      selShop.value = ["2350", "2950", "3350"].includes(String(shopVal)) ? String(shopVal) : "custom";
+      selShop.value = ["2450", "3050", "3450"].includes(String(shopVal)) ? String(shopVal) : "custom";
     }
     if (lblShopStatus) {
       if (shopInc) {
@@ -13838,7 +14182,7 @@ window.PDFGenerator = (function () {
       } else if (shopOpt) {
         lblShopStatus.innerHTML = `<strong style="color: #8f4f10;">Optional (not in total): +${fmtMoney(shopVal)} USD if added</strong>`;
       } else {
-        lblShopStatus.textContent = `Preset ($2,350 / $2,950 / $3,350) or edit custom price ($ USD)`;
+        lblShopStatus.textContent = `Preset ($2,450 / $3,050 / $3,450) or edit custom price ($ USD)`;
       }
     }
 
@@ -13861,9 +14205,9 @@ window.PDFGenerator = (function () {
     }
     if (lblOgStatus) {
       if (ogInc) {
-        lblOgStatus.innerHTML = `<strong>Included in Quote Total: ${fmtMoney(ogSpec.price)} USD</strong> (${ogSpec.dims})`;
+        lblOgStatus.innerHTML = `<strong>Included in Quote Total: ${fmtMoney(ogSpec.price)} USD</strong> (${ogSpec.dims} • +${ogSpec.roofSqFt} Roof / +${ogSpec.wallGableSqFt} W/G sq ft)`;
       } else if (ogOpt) {
-        lblOgStatus.innerHTML = `<strong style="color: #8f4f10;">Optional (not in total): +${fmtMoney(ogSpec.price)} USD if added</strong> (${ogSpec.dims})`;
+        lblOgStatus.innerHTML = `<strong style="color: #8f4f10;">Optional (not in total): +${fmtMoney(ogSpec.price)} USD if added</strong> (${ogSpec.dims} • +${ogSpec.roofSqFt} Roof / +${ogSpec.wallGableSqFt} W/G sq ft)`;
       } else {
         lblOgStatus.textContent = `Select size to add to room ($ USD)`;
       }
@@ -14411,21 +14755,37 @@ window.PDFGenerator = (function () {
       Object.assign(state, q.savedState);
       state.accessoryQtys = q.savedState.accessoryQtys || {};
       state.optionalAccessories = q.savedState.optionalAccessories || {};
+      state.accessoryPriceOverrides = q.savedState.accessoryPriceOverrides || {};
       state.ridgeVentOptional = !!q.savedState.ridgeVentOptional;
+      state.ridgeVentCustomBays = Number(q.savedState.ridgeVentCustomBays) || 3;
+      state.ridgeVentCustomPrice = Number(q.savedState.ridgeVentCustomPrice) || 0;
+      state.extraRidgeVents = Array.isArray(q.savedState.extraRidgeVents) ? q.savedState.extraRidgeVents : [];
       state.sideVentOptional = !!q.savedState.sideVentOptional;
+      state.sideVentCustomBays = Number(q.savedState.sideVentCustomBays) || 3;
+      state.sideVentCustomPrice = Number(q.savedState.sideVentCustomPrice) || 0;
+      state.extraSideVents = Array.isArray(q.savedState.extraSideVents) ? q.savedState.extraSideVents : [];
       state.includeCrestingFinials = !!q.savedState.includeCrestingFinials;
       state.crestingFinialsOptional = !!q.savedState.crestingFinialsOptional;
       state.includePeDrawings = !!q.savedState.includePeDrawings;
       state.peDrawingsOptional = !!q.savedState.peDrawingsOptional;
-      state.peDrawingsPrice = q.savedState.peDrawingsPrice !== undefined ? Number(q.savedState.peDrawingsPrice) : 1850;
+      state.peDrawingsPrice = q.savedState.peDrawingsPrice !== undefined ? Number(q.savedState.peDrawingsPrice) : 1950;
       state.includeShopDrawings = !!q.savedState.includeShopDrawings;
       state.shopDrawingsOptional = !!q.savedState.shopDrawingsOptional;
-      state.shopDrawingsPrice = q.savedState.shopDrawingsPrice !== undefined ? Number(q.savedState.shopDrawingsPrice) : 2350;
+      state.shopDrawingsPrice = q.savedState.shopDrawingsPrice !== undefined ? Number(q.savedState.shopDrawingsPrice) : 2450;
       state.opposedGableId = q.savedState.opposedGableId || "NONE";
       state.opposedGableOptional = !!q.savedState.opposedGableOptional;
       state.basewallByOthers = !!q.savedState.basewallByOthers;
       state.basewallHeightVal = q.savedState.basewallHeightVal !== undefined ? String(q.savedState.basewallHeightVal) : "";
       state.basewallHeightUnit = q.savedState.basewallHeightUnit === "ft" ? "ft" : "in";
+      state.roofSqFtManual = !!q.savedState.roofSqFtManual;
+      state.customRoofSqFt = Number(q.savedState.customRoofSqFt) || 0;
+      state.wallSqFtManual = !!q.savedState.wallSqFtManual;
+      state.customWallSqFt = Number(q.savedState.customWallSqFt) || 0;
+      state.gableSqFtManual = !!q.savedState.gableSqFtManual;
+      state.customGableSqFt = Number(q.savedState.customGableSqFt) || 0;
+      state.lastAutoZoneSqFtKey = q.savedState.lastAutoZoneSqFtKey || null;
+      state.includeCollarTies = q.savedState.includeCollarTies !== undefined ? !!q.savedState.includeCollarTies : true;
+      state.collarTiesOptional = !!q.savedState.collarTiesOptional;
       state.isSalesOrder = !!q.savedState.isSalesOrder;
       state.salesOrderLeadTime = q.savedState.salesOrderLeadTime || "12-15 weeks";
       state.salesOrderEstLabor = q.savedState.salesOrderEstLabor || "";
@@ -14874,6 +15234,8 @@ window.PDFGenerator = (function () {
         state.basewallHeightUnit = "in";
         state.includeClearspan = false;
         state.clearspanOptional = false;
+        state.includeCollarTies = true;
+        state.collarTiesOptional = false;
         state.finishOption = "mill";
         state.sierraFinishBronze = true;
         state.sierraFinishWhite = false;
@@ -14890,20 +15252,27 @@ window.PDFGenerator = (function () {
         state.glazingSierra5527Optional = false;
         state.accessoryQtys = {};
         state.optionalAccessories = {};
+        state.accessoryPriceOverrides = {};
         state.ridgeVentId = "NONE";
         state.ridgeVentQty = 1;
         state.ridgeVentOptional = false;
+        state.ridgeVentCustomBays = 3;
+        state.ridgeVentCustomPrice = 0;
+        state.extraRidgeVents = [];
         state.sideVentId = "NONE";
         state.sideVentQty = 1;
         state.sideVentOptional = false;
+        state.sideVentCustomBays = 3;
+        state.sideVentCustomPrice = 0;
+        state.extraSideVents = [];
         state.includeCrestingFinials = false;
         state.crestingFinialsOptional = false;
         state.includePeDrawings = false;
         state.peDrawingsOptional = false;
-        state.peDrawingsPrice = 1850;
+        state.peDrawingsPrice = 1950;
         state.includeShopDrawings = false;
         state.shopDrawingsOptional = false;
-        state.shopDrawingsPrice = 2350;
+        state.shopDrawingsPrice = 2450;
         state.opposedGableId = "NONE";
         state.opposedGableOptional = false;
         state.customItems = [];
@@ -14915,6 +15284,13 @@ window.PDFGenerator = (function () {
         state.weightAlumManual = false;
         state.weightGlassManual = false;
         state.lastAutoSqFt = null;
+        state.roofSqFtManual = false;
+        state.customRoofSqFt = 0;
+        state.wallSqFtManual = false;
+        state.customWallSqFt = 0;
+        state.gableSqFtManual = false;
+        state.customGableSqFt = 0;
+        state.lastAutoZoneSqFtKey = null;
         state.notes = "";
         state.isSalesOrder = false;
         state.salesOrderLeadTime = "12-15 weeks";
@@ -15159,12 +15535,25 @@ window.PDFGenerator = (function () {
       updateSummariesOnly();
     });
     document.getElementById("input-ridge-vent-qty").addEventListener("input", (e) => {
-      const maxVentQty = state.frameDesign === "Evenspan" ? 2 : 1;
-      const clamped = Math.min(maxVentQty, Math.max(1, Number(e.target.value) || 1));
+      const clamped = Math.min(20, Math.max(1, Number(e.target.value) || 1));
       state.ridgeVentQty = clamped;
       e.target.value = clamped;
       updateSummariesOnly();
     });
+    const inpRvCustomBays = document.getElementById("input-ridge-vent-custom-bays");
+    if (inpRvCustomBays) {
+      inpRvCustomBays.addEventListener("input", (e) => {
+        state.ridgeVentCustomBays = Math.max(1, Number(e.target.value) || 1);
+        updateSummariesOnly();
+      });
+    }
+    const inpRvCustomPrice = document.getElementById("input-ridge-vent-custom-price");
+    if (inpRvCustomPrice) {
+      inpRvCustomPrice.addEventListener("input", (e) => {
+        state.ridgeVentCustomPrice = Math.max(0, Number(e.target.value) || 0);
+        updateSummariesOnly();
+      });
+    }
     const chkRvOpt = document.getElementById("chk-ridge-vent-optional");
     if (chkRvOpt) {
       chkRvOpt.addEventListener("change", (e) => {
@@ -15184,12 +15573,25 @@ window.PDFGenerator = (function () {
       updateSummariesOnly();
     });
     document.getElementById("input-side-vent-qty").addEventListener("input", (e) => {
-      const maxVentQty = state.frameDesign === "Evenspan" ? 2 : 1;
-      const clamped = Math.min(maxVentQty, Math.max(1, Number(e.target.value) || 1));
+      const clamped = Math.min(20, Math.max(1, Number(e.target.value) || 1));
       state.sideVentQty = clamped;
       e.target.value = clamped;
       updateSummariesOnly();
     });
+    const inpSvCustomBays = document.getElementById("input-side-vent-custom-bays");
+    if (inpSvCustomBays) {
+      inpSvCustomBays.addEventListener("input", (e) => {
+        state.sideVentCustomBays = Math.max(1, Number(e.target.value) || 1);
+        updateSummariesOnly();
+      });
+    }
+    const inpSvCustomPrice = document.getElementById("input-side-vent-custom-price");
+    if (inpSvCustomPrice) {
+      inpSvCustomPrice.addEventListener("input", (e) => {
+        state.sideVentCustomPrice = Math.max(0, Number(e.target.value) || 0);
+        updateSummariesOnly();
+      });
+    }
     const chkSvOpt = document.getElementById("chk-side-vent-optional");
     if (chkSvOpt) {
       chkSvOpt.addEventListener("change", (e) => {
@@ -15203,24 +15605,96 @@ window.PDFGenerator = (function () {
       });
     }
 
+    const btnAddRidgeVent = document.getElementById("btn-add-ridge-vent");
+    if (btnAddRidgeVent) {
+      btnAddRidgeVent.addEventListener("click", () => {
+        const defaultBay = Math.min(14, Math.max(3, Number(state.bays) || 3));
+        state.extraRidgeVents.push({
+          id: `ridge_vent_${defaultBay}`,
+          qty: 1,
+          optional: false,
+          customBays: 3,
+          customPrice: 0
+        });
+        renderAccessoriesSection();
+        updateSummariesOnly();
+      });
+    }
+    const btnAddSideVent = document.getElementById("btn-add-side-vent");
+    if (btnAddSideVent) {
+      btnAddSideVent.addEventListener("click", () => {
+        const defaultBay = Math.min(14, Math.max(3, Number(state.bays) || 3));
+        state.extraSideVents.push({
+          id: `side_vent_${defaultBay}`,
+          qty: 1,
+          optional: false,
+          customBays: 3,
+          customPrice: 0
+        });
+        renderAccessoriesSection();
+        updateSummariesOnly();
+      });
+    }
+
     document.getElementById("btn-match-vent-bays").addEventListener("click", () => {
-      const ventBay = Math.min(14, Math.max(3, Number(state.bays) || 3));
-      state.ridgeVentId = `ridge_vent_${ventBay}`;
-      state.sideVentId = `side_vent_${ventBay}`;
+      const totalBays = Math.max(3, Number(state.bays) || 3);
+      function splitVentBays(n) {
+        if (n <= 14) return [n];
+        if (n <= 28) {
+          const first = Math.floor(n / 2);
+          const second = n - first;
+          if (first >= 3 && second <= 14) return [first, second];
+        }
+        const parts = [];
+        let rem = n;
+        while (rem > 14) {
+          const take = rem - 14 < 3 ? rem - 3 : 14;
+          parts.push(take);
+          rem -= take;
+        }
+        if (rem >= 3) parts.push(rem);
+        return parts;
+      }
+      const chunks = splitVentBays(totalBays);
+      state.ridgeVentId = `ridge_vent_${chunks[0]}`;
+      state.ridgeVentQty = 1;
+      state.sideVentId = `side_vent_${chunks[0]}`;
+      state.sideVentQty = 1;
+      state.extraRidgeVents = chunks.slice(1).map((b) => ({
+        id: `ridge_vent_${b}`,
+        qty: 1,
+        optional: false,
+        customBays: 3,
+        customPrice: 0
+      }));
+      state.extraSideVents = chunks.slice(1).map((b) => ({
+        id: `side_vent_${b}`,
+        qty: 1,
+        optional: false,
+        customBays: 3,
+        customPrice: 0
+      }));
       renderAccessoriesSection();
       updateSummariesOnly();
-      showToast(`Matched ${ventBay}-Bay Motorized Ridge & Side Vents`);
+      showToast(`Matched ${totalBays}-Bay Motorized Ridge & Side Vents (${chunks.join(" + ")} Bay)`);
     });
 
     document.getElementById("btn-clear-accessories").addEventListener("click", () => {
       state.accessoryQtys = {};
       state.optionalAccessories = {};
+      state.accessoryPriceOverrides = {};
       state.ridgeVentId = "NONE";
       state.ridgeVentQty = 1;
       state.ridgeVentOptional = false;
+      state.ridgeVentCustomBays = 3;
+      state.ridgeVentCustomPrice = 0;
+      state.extraRidgeVents = [];
       state.sideVentId = "NONE";
       state.sideVentQty = 1;
       state.sideVentOptional = false;
+      state.sideVentCustomBays = 3;
+      state.sideVentCustomPrice = 0;
+      state.extraSideVents = [];
       state.includeCrestingFinials = false;
       state.crestingFinialsOptional = false;
       renderAccessoriesSection();
@@ -15247,6 +15721,8 @@ window.PDFGenerator = (function () {
       state.basewallHeightUnit = "in";
       state.includeClearspan = false;
       state.clearspanOptional = false;
+      state.includeCollarTies = true;
+      state.collarTiesOptional = false;
       state.finishOptional = false;
       state.finishOptionalBronze = false;
       state.finishOptionalWhite = false;
@@ -15260,20 +15736,27 @@ window.PDFGenerator = (function () {
       state.glazingSierra5527Optional = false;
       state.accessoryQtys = {};
       state.optionalAccessories = {};
+      state.accessoryPriceOverrides = {};
       state.ridgeVentId = "NONE";
       state.ridgeVentQty = 1;
       state.ridgeVentOptional = false;
+      state.ridgeVentCustomBays = 3;
+      state.ridgeVentCustomPrice = 0;
+      state.extraRidgeVents = [];
       state.sideVentId = "NONE";
       state.sideVentQty = 1;
       state.sideVentOptional = false;
+      state.sideVentCustomBays = 3;
+      state.sideVentCustomPrice = 0;
+      state.extraSideVents = [];
       state.includeCrestingFinials = false;
       state.crestingFinialsOptional = false;
       state.includePeDrawings = false;
       state.peDrawingsOptional = false;
-      state.peDrawingsPrice = 1850;
+      state.peDrawingsPrice = 1950;
       state.includeShopDrawings = false;
       state.shopDrawingsOptional = false;
-      state.shopDrawingsPrice = 2350;
+      state.shopDrawingsPrice = 2450;
       state.opposedGableId = "NONE";
       state.opposedGableOptional = false;
       state.discountType = "percent";
@@ -15284,6 +15767,13 @@ window.PDFGenerator = (function () {
       state.weightAlumManual = false;
       state.weightGlassManual = false;
       state.lastAutoSqFt = null;
+      state.roofSqFtManual = false;
+      state.customRoofSqFt = 0;
+      state.wallSqFtManual = false;
+      state.customWallSqFt = 0;
+      state.gableSqFtManual = false;
+      state.customGableSqFt = 0;
+      state.lastAutoZoneSqFtKey = null;
       const fEl = document.getElementById("input-freight");
       if (fEl) fEl.value = "";
       const eEl = document.getElementById("input-esc");
@@ -15324,7 +15814,7 @@ window.PDFGenerator = (function () {
       selPeDrawingsPrice.addEventListener("change", (e) => {
         const val = e.target.value;
         if (val !== "custom") {
-          state.peDrawingsPrice = Number(val) || 1850;
+          state.peDrawingsPrice = Number(val) || 1950;
           const inp = document.getElementById("input-pe-drawings-price");
           if (inp) inp.value = state.peDrawingsPrice;
           updateSummariesOnly();
@@ -15367,7 +15857,7 @@ window.PDFGenerator = (function () {
       selShopDrawingsPrice.addEventListener("change", (e) => {
         const val = e.target.value;
         if (val !== "custom") {
-          state.shopDrawingsPrice = Number(val) || 2350;
+          state.shopDrawingsPrice = Number(val) || 2450;
           const inp = document.getElementById("input-shop-drawings-price");
           if (inp) inp.value = state.shopDrawingsPrice;
           updateSummariesOnly();
@@ -15468,6 +15958,43 @@ window.PDFGenerator = (function () {
         state.lastAutoSqFt = null;
         updateSummariesOnly();
         showToast("Recalculated Aluminum (2.25×), Glass (3.5×), and ESC (1.18×) from total glass sq ft");
+      });
+    }
+
+    // Editable Roof / Wall / Gable Glazing Area (sq ft)
+    const inpRoofSqFtEl = document.getElementById("input-roof-sqft");
+    const inpWallSqFtEl = document.getElementById("input-wall-sqft");
+    const inpGableSqFtEl = document.getElementById("input-gable-sqft");
+    const btnResetGlazingSqFt = document.getElementById("btn-reset-glazing-sqft");
+    if (inpRoofSqFtEl) {
+      inpRoofSqFtEl.addEventListener("input", (e) => {
+        state.roofSqFtManual = true;
+        state.customRoofSqFt = Math.max(0, Number(e.target.value) || 0);
+        updateSummariesOnly();
+      });
+    }
+    if (inpWallSqFtEl) {
+      inpWallSqFtEl.addEventListener("input", (e) => {
+        state.wallSqFtManual = true;
+        state.customWallSqFt = Math.max(0, Number(e.target.value) || 0);
+        updateSummariesOnly();
+      });
+    }
+    if (inpGableSqFtEl) {
+      inpGableSqFtEl.addEventListener("input", (e) => {
+        state.gableSqFtManual = true;
+        state.customGableSqFt = Math.max(0, Number(e.target.value) || 0);
+        updateSummariesOnly();
+      });
+    }
+    if (btnResetGlazingSqFt) {
+      btnResetGlazingSqFt.addEventListener("click", () => {
+        state.roofSqFtManual = false;
+        state.wallSqFtManual = false;
+        state.gableSqFtManual = false;
+        state.lastAutoZoneSqFtKey = null;
+        updateSummariesOnly();
+        showToast("Glazing sq ft reset to model defaults");
       });
     }
     const btnClearAdj = document.getElementById("btn-clear-adjustments");
@@ -16085,6 +16612,8 @@ window.PDFGenerator = (function () {
                 basewallHeightUnit: "in",
                 includeClearspan: false,
                 clearspanOptional: false,
+                includeCollarTies: true,
+                collarTiesOptional: false,
                 finishOption: finishOpt,
                 sierraFinishBronze: !/white/i.test(finishLabel) || /both|either|bronze/i.test(finishLabel),
                 sierraFinishWhite: /white/i.test(finishLabel),
@@ -16104,17 +16633,23 @@ window.PDFGenerator = (function () {
                 ridgeVentId: "NONE",
                 ridgeVentQty: 1,
                 ridgeVentOptional: false,
+                ridgeVentCustomBays: 3,
+                ridgeVentCustomPrice: 0,
+                extraRidgeVents: [],
                 sideVentId: "NONE",
                 sideVentQty: 1,
                 sideVentOptional: false,
+                sideVentCustomBays: 3,
+                sideVentCustomPrice: 0,
+                extraSideVents: [],
                 includeCrestingFinials: false,
                 crestingFinialsOptional: false,
                 includePeDrawings: false,
                 peDrawingsOptional: false,
-                peDrawingsPrice: 1850,
+                peDrawingsPrice: 1950,
                 includeShopDrawings: false,
                 shopDrawingsOptional: false,
-                shopDrawingsPrice: 2350,
+                shopDrawingsPrice: 2450,
                 opposedGableId: "NONE",
                 opposedGableOptional: false,
                 customItems: [],
@@ -16128,6 +16663,13 @@ window.PDFGenerator = (function () {
                 weightGlass: 0,
                 weightGlassManual: false,
                 lastAutoSqFt: null,
+                roofSqFtManual: false,
+                customRoofSqFt: 0,
+                wallSqFtManual: false,
+                customWallSqFt: 0,
+                gableSqFtManual: false,
+                customGableSqFt: 0,
+                lastAutoZoneSqFtKey: null,
                 taxRate: 0,
                 scTaxRate: 7,
                 notes: ""
@@ -17765,7 +18307,7 @@ window.PDFGenerator = (function () {
           addBar(g, [x, pts[j][1], pts[j][0]], [x, pts[j + 1][1], pts[j + 1][0]], frameMat);
         }
         // Sierra Evenspan Collar Ties
-        if (free && modelData.frameType === "Sierra" && modelData.clearspanOrCollarTie > 0 && i > 0 && i < drawBays) {
+        if (free && modelData.frameType === "Sierra" && modelData.clearspanOrCollarTie > 0 && state.includeCollarTies && !state.collarTiesOptional && i > 0 && i < drawBays) {
           const tieY = eaveHeight + (ridgeHeight - eaveHeight) * 0.4;
           const tieZ = span * 0.22;
           addBar(g, [x, tieY, tieZ], [x, tieY, span - tieZ], frameMat, 0.14);
